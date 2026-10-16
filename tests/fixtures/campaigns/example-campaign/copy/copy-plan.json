@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "campaign_slug": "example-campaign",
+  "sequence": {
+    "steps": [
+      { "position": 1, "role": "pitch", "delay_days": 0, "active": true },
+      { "position": 2, "role": "nudge", "delay_days": 3, "active": true }
+    ]
+  },
+  "ab_testing": {
+    "enabled": true,
+    "winner_selection": "manual",
+    "minimum_variants_per_step": { "pitch": 1, "nudge": 1 }
+  },
+  "references": {
+    "sequence": "tests/fixtures/campaigns/example-campaign/copy/sequence.md",
+    "variable_contract": "tests/fixtures/campaigns/example-campaign/copy/instantly-variables.json",
+    "ab_schema": "tests/fixtures/campaigns/example-campaign/ab-testing/ab-schema.json"
+  }
+}

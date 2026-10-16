@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "campaign_slug": "example-campaign",
+  "environment": "development",
+  "client": {
+    "brand_name": "Example Operations",
+    "sender_name": "Alex Morgan",
+    "website_url": "https://example-client.test",
+    "main_website_domain": "example-client.test"
+  },
+  "infrastructure": {
+    "provider": "inbox-insiders",
+    "state": "warmup_in_progress",
+    "sending_domains": ["send-example-one.test", "send-example-two.test"],
+    "sending_mailboxes": [
+      "alex@send-example-one.test",
+      "alex.morgan@send-example-one.test",
+      "alex@send-example-two.test",
+      "alex.morgan@send-example-two.test"
+    ],
+    "mailboxes_per_domain": 2,
+    "mailbox_count": 4,
+    "order_id": "synthetic-order-id",
+    "request_run_id": "synthetic-request-id",
+    "mailbox_provisioning_confirmed": true,
+    "instantly_connection_confirmed": true,
+    "warmup_started": true,
+    "order_status": "completed",
+    "sending_domains_provisioned": 2,
+    "mailboxes_provisioned": 4,
+    "instantly_visible_mailbox_count": 4,
+    "instantly_reconciliation": "passed",
+    "active_account_count": 4,
+    "setup_pending_count": 0,
+    "warmup_active_count": 4,
+    "warmup_state": "in_progress",
+    "warmup_started_at": "2030-01-01T09:00:00.000Z",
+    "warmup_score_observed": 88,
+    "validation_source": "instantly_v2_api",
+    "validated_at": "2030-01-02T09:00:00.000Z",
+    "warmup_complete": false,
+    "ready_for_sending": false
+  },
+  "pipeline": {
+    "provider_calls_enabled": false,
+    "lock_timeout_seconds": 3600,
+    "lead_cap": 10,
+    "max_cost_usd": 0
+  },
+  "references": {
+    "strategy": "tests/fixtures/campaigns/example-campaign/strategy.md",
+    "sequence": "tests/fixtures/campaigns/example-campaign/copy/sequence.md",
+    "variable_contract": "tests/fixtures/campaigns/example-campaign/copy/instantly-variables.json",
+    "ab_schema": "tests/fixtures/campaigns/example-campaign/ab-testing/ab-schema.json",
+    "apify_source_config": "tests/fixtures/campaigns/example-campaign/leads/apify-source-config.json",
+    "email_enrichment_config": "tests/fixtures/campaigns/example-campaign/leads/apify-email-enrichment-config.json",
+    "email_verification_config": "tests/fixtures/campaigns/example-campaign/leads/apify-email-verification-config.json"
+  },
+  "personalization": {"enabled": false},
+  "ab_testing": {
+    "enabled": true,
+    "winner_selection": "manual",
+    "minimum_variants_per_step": {"pitch": 1, "nudge": 1}
+  },
+  "sequence": {
+    "threading": "same_thread",
+    "format": "plain_text",
+    "one_clear_cta": true,
+    "stop_follow_up_on_positive_reply": true,
+    "email_1_calendar_link_allowed": false,
+    "attachments_allowed": false,
+    "steps": [
+      {"position": 1, "role": "pitch", "delay_days": 0, "active": true},
+      {"position": 2, "role": "nudge", "delay_days": 3, "active": true}
+    ]
+  },
+  "instantly": {
+    "sync_enabled": false,
+    "campaign_name": "example-campaign",
+    "schedule": {
+      "name": "Example weekdays",
+      "timezone": "America/Chicago",
+      "from": "09:00",
+      "to": "17:00",
+      "days": {"0": false, "1": true, "2": true, "3": true, "4": true, "5": true, "6": false}
+    },
+    "paused_only": true,
+    "open_tracking": false,
+    "link_tracking": false,
+    "activation_allowed": false,
+    "sending_authorized": false
+  }
+}

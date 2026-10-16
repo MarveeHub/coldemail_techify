@@ -1,0 +1,8 @@
+.env
+.env.*
+.git
+.starter-export
+dist
+node_modules
+**/__pycache__
+**/*.pyc

@@ -1,0 +1,106 @@
+<script>
+  (function () {
+    var tabs = [].slice.call(document.querySelectorAll('[role="tab"]'));
+    var nav = document.querySelector('.tabs');
+
+    function setPanels(id){
+      tabs.forEach(function(t){
+        var p = document.getElementById(t.getAttribute('aria-controls'));
+        var on = t.id === id;
+        t.setAttribute('aria-selected', on ? 'true' : 'false');
+        p.hidden = !on;
+      });
+    }
+
+    function show(id){
+      setPanels(id);
+      // Land on the start of the newly selected panel, just under the sticky nav,
+      // rather than the document cover or the previous panel's scroll position.
+      // Measure the panel, not the nav: once the nav is stuck, its own offsets
+      // report the pinned position rather than its place in the document.
+      var panel = document.getElementById(
+        document.getElementById(id).getAttribute('aria-controls'));
+      var top = panel.getBoundingClientRect().top + window.scrollY - nav.offsetHeight;
+      // Instant, not smooth: a switch can span thousands of pixels, and animating
+      // that while a long panel is being hidden is both slow and unreliable.
+      window.scrollTo({ top: Math.max(0, top), behavior: 'auto' });
+      window.requestAnimationFrame(updateCurrentStep);
+    }
+
+    tabs.forEach(function(t){ t.addEventListener('click', function(){ show(t.id); }); });
+
+    // Keep one current step highlighted for the whole section, including the
+    // whitespace between headings. Each tab owns its own step navigation.
+    function updateCurrentStep(){
+      var panel = document.querySelector('.tabpanel:not([hidden])');
+      if (!panel) return;
+      var links = [].slice.call(panel.querySelectorAll('.stepnav a'));
+      var steps = [].slice.call(panel.querySelectorAll('.step[id]'));
+      if (!links.length || !steps.length) return;
+      var threshold = nav.offsetHeight + 36;
+      var current = steps[0].id;
+      var atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+      if (atBottom) {
+        current = steps[steps.length - 1].id;
+      } else {
+        steps.forEach(function(step){
+          if (step.getBoundingClientRect().top <= threshold) current = step.id;
+        });
+      }
+      var currentLink = null;
+      links.forEach(function(link){
+        var on = link.getAttribute('href') === '#' + current;
+        link.classList.toggle('current', on);
+        if (on) currentLink = link;
+      });
+      var stepnav = panel.querySelector('.stepnav');
+      if (stepnav && currentLink) {
+        var navRect = stepnav.getBoundingClientRect();
+        var linkRect = currentLink.getBoundingClientRect();
+        var edge = 8;
+        if (linkRect.top < navRect.top + edge) {
+          stepnav.scrollTop -= navRect.top + edge - linkRect.top;
+        } else if (linkRect.bottom > navRect.bottom - edge) {
+          stepnav.scrollTop += linkRect.bottom - navRect.bottom + edge;
+        }
+      }
+    }
+
+    [].slice.call(document.querySelectorAll('.stepjump')).forEach(function(jump){
+      jump.addEventListener('click', function(e){ if (e.target.closest('a')) jump.open = false; });
+    });
+    document.addEventListener('click', function(e){
+      var link = e.target.closest('a[href^="#part-"]');
+      if (!link) return;
+      var target = document.querySelector(link.getAttribute('href'));
+      if (!target) return;
+      var panel = target.closest('.tabpanel');
+      if (!panel || !panel.hidden) return;
+      var tab = tabs.find(function(item){ return item.getAttribute('aria-controls') === panel.id; });
+      if (!tab) return;
+      e.preventDefault();
+      setPanels(tab.id);
+      target.scrollIntoView({ behavior: 'auto', block: 'start' });
+      history.replaceState(null, '', link.getAttribute('href'));
+      window.requestAnimationFrame(updateCurrentStep);
+    });
+    var ticking = false;
+    window.addEventListener('scroll', function(){
+      if (ticking) return;
+      ticking = true;
+      window.requestAnimationFrame(function(){ updateCurrentStep(); ticking = false; });
+    }, { passive: true });
+    window.addEventListener('resize', updateCurrentStep);
+    updateCurrentStep();
+    window.addEventListener('beforeprint', function(){
+      tabs.forEach(function(t){ document.getElementById(t.getAttribute('aria-controls')).hidden = false; });
+    });
+    window.addEventListener('afterprint', function(){
+      var sel = document.querySelector('[role="tab"][aria-selected="true"]');
+      if (sel) setPanels(sel.id);   // restore panels only; no scroll jump
+      updateCurrentStep();
+    });
+  })();
+</script>
+</body>
+</html>

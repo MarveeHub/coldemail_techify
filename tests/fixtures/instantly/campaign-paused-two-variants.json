@@ -1,0 +1,59 @@
+{
+  "id": "019e2da1-4cac-7c45-9b07-5fe66e4e2d28",
+  "name": "example-campaign",
+  "status": 2,
+  "campaign_schedule": {
+    "schedules": [{
+      "name": "Example weekdays",
+      "timing": {"from": "09:00", "to": "17:00"},
+      "days": {"0": true, "1": true, "2": true, "3": true, "4": true, "5": false, "6": false},
+      "timezone": "America/Chicago"
+    }]
+  },
+  "sequences": [{
+    "steps": [
+      {
+        "type": "email",
+        "delay": 3,
+        "delay_unit": "days",
+        "variants": [
+          {
+            "subject": "operations question",
+            "body": "<div>{{greeting}}</div>\n<div><br /></div><div>{{personalization}}</div>\n<div><br /></div><div>I put together a short operations check that helps teams see whether a closer review would be useful.</div>\n<div><br /></div><div>Would it be useful if I sent the questions over?</div>\n<div><br /></div><div>Alex Morgan Example Operations</div>",
+            "v_disabled": false
+          },
+          {
+            "subject": "operations question",
+            "body": "<div>{{greeting}}</div>\n<div><br /></div><div>{{personalization}}</div>\n<div><br /></div><div>I made a short operations check for teams that want to improve the process without creating another internal project.</div>\n<div><br /></div><div>{{RANDOM | Would it be useful if I sent it over? | Want me to send it over?}}</div>\n<div><br /></div><div>Alex Morgan Example Operations</div>",
+            "v_disabled": false
+          }
+        ]
+      },
+      {
+        "type": "email",
+        "delay": 0,
+        "delay_unit": "days",
+        "variants": [
+          {
+            "subject": "operations question",
+            "body": "<div>{{greeting}}</div>\n<div><br /></div><div>The check is meant to answer one practical question: is anything in the current process worth a closer look?</div>\n<div><br /></div><div>Want me to send it over?</div>\n<div><br /></div><div>Alex Morgan Example Operations</div>",
+            "v_disabled": false
+          },
+          {
+            "subject": "operations question",
+            "body": "<div>{{greeting}}</div>\n<div><br /></div><div>The check answers one practical question: is deeper work actually warranted?</div>\n<div><br /></div><div>{{RANDOM | Want me to send it over? | Would it be useful if I sent it over?}}</div>\n<div><br /></div><div>Alex Morgan Example Operations</div>",
+            "v_disabled": false
+          }
+        ]
+      }
+    ]
+  }],
+  "email_list": [],
+  "text_only": true,
+  "first_email_text_only": true,
+  "stop_on_reply": true,
+  "link_tracking": false,
+  "open_tracking": false,
+  "allow_risky_contacts": false,
+  "disable_bounce_protect": false
+}

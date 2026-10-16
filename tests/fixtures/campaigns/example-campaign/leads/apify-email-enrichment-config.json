@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "campaign_slug": "example-campaign",
+  "operation": "fallback_work_email_enrichment",
+  "provider": "apify",
+  "actor_id": "harvestapi/linkedin-profile-scraper",
+  "profile_mode": "Profile details + email search ($10 per 1k)",
+  "output_policy": {"actor_verification_is_final": false},
+  "run_gates": {"runnable": false}
+}

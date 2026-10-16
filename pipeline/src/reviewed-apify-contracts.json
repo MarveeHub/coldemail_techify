@@ -1,0 +1,32 @@
+{
+  "code_crafter/leads-finder": {
+    "actorId": "code_crafter/leads-finder",
+    "actorPublicId": "IoSHqwTR9YGhzccez",
+    "pinnedBuildId": "0FRSVh6S4FR2DmRcR",
+    "pinnedBuildVersion": "0.0.56",
+    "permissionLevel": "FULL_PERMISSIONS",
+    "inputSchemaSha256": "4a810cd7e23a2a3e1605c21e2cd6533bc2e47c73d2ad908ce7cdc1ecac0b4e44",
+    "outputSchemaSha256": "d1648dc1244753d696b7f2cddc4674d0ef975ba96ed729efa06b2308a859ce27",
+    "pricingSha256": "a07ff95265099c58c467aa6f47d3b0dbc80b67dd904de5944fd3d44cc31eedee"
+  },
+  "harvestapi/linkedin-profile-scraper": {
+    "actorId": "harvestapi/linkedin-profile-scraper",
+    "actorPublicId": "LpVuK3Zozwuipa5bp",
+    "pinnedBuildId": "e4ZOkNXYXUbMX2OSY",
+    "pinnedBuildVersion": "0.0.135",
+    "permissionLevel": "LIMITED_PERMISSIONS",
+    "inputSchemaSha256": "85ffd7c27db13e46530ff6b02ff63a80592bfa15fa1d13f6d44b76de86284348",
+    "outputSchemaSha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+    "pricingSha256": "d4673525f443d3cf577103170beb0b65a39cd94c408885027900a9d1c5473c66"
+  },
+  "account56/email-verifier": {
+    "actorId": "account56/email-verifier",
+    "actorPublicId": "VJ5w50TP6mAbyimyO",
+    "pinnedBuildId": "65hd7pro94QewYDPa",
+    "pinnedBuildVersion": "0.0.25",
+    "permissionLevel": "FULL_PERMISSIONS",
+    "inputSchemaSha256": "89cbd9130e7c0e9851021c41bbba9025a5ddcb964976e80b7d3dd2c593725041",
+    "outputSchemaSha256": "1b5eb2b2cd567d19b35aa8bb73c14879340a6e0d2b483587f6d5243d25e2b26a",
+    "pricingSha256": "b6b15831d274812987f60c2f48fdbbe5bf07c052fd74b97d92160a710f1e3e44"
+  }
+}

@@ -1,0 +1,86 @@
+{
+  "schema_version": 3,
+  "campaign_slug": "<campaign-slug>",
+  "provider": "apify",
+  "source_of_truth": {
+    "path": "scripts/campaigns/<campaign-slug>/strategy.md",
+    "authority": "client_approved_strategy"
+  },
+  "source_plan": {
+    "sources": [
+      {
+        "display_name": "Code Crafter Leads Finder", "actor_id": "code_crafter/leads-finder",
+        "selection_status": "live_validated",
+        "mapping_path": "scripts/campaigns/<campaign-slug>/leads/apify-mapping.json"
+      }
+    ]
+  },
+  "employment_validation": {
+    "actor_id": "harvestapi/linkedin-profile-scraper",
+    "mapping_path": "scripts/campaigns/<campaign-slug>/leads/apify-harvest-mapping.json",
+    "external_run_approved": false
+  },
+  "canonical_input": {
+    "company_profile": {
+      "employee_count_approximate": {"min": 10, "max": 200},
+      "revenue_usd_approximate": {"min": 1000000, "max": 25000000}
+    }
+  },
+  "cheap_qualification": {
+    "history_policy": {
+      "blocking_fields": ["suppressed", "unsubscribed", "prior_excluded", "prior_contact_excluded", "already_deployed"],
+      "one_contact_per_company": false,
+      "company_domain_alone_merges_people": false
+    },
+    "email_policy": {
+      "personal_or_free_domains": ["gmail.com", "hotmail.com", "outlook.com", "yahoo.com"]
+    },
+    "geography": {
+      "company_country_aliases": ["US", "USA", "United States", "United States of America"],
+      "person_location_is_company_evidence": false,
+      "ambiguous_country_values": ["unknown", "unspecified", "n/a"]
+    },
+    "company_profile": {
+      "employee_count": {
+        "bounds_source": "canonical_input.company_profile.employee_count_approximate",
+        "target_is_approximate": true,
+        "approximate_markers": ["about", "approx", "approximately", "roughly", "~"],
+        "clear_reject_below": null,
+        "clear_reject_above": null
+      },
+      "revenue_usd": {
+        "bounds_source": "canonical_input.company_profile.revenue_usd_approximate",
+        "approximate_markers": ["about", "approx", "approximately", "roughly", "~"]
+      }
+    },
+    "company_relevance": {
+      "naics_prefixes": [],
+      "naics_family_required_for_automatic_continue": false,
+      "supporting_terms": ["<term that shows the company is the right kind>"],
+      "clear_non_fit_terms": ["<industry value that is never a fit>"]
+    },
+    "contacts": {
+      "authorized_role_component_patterns": [
+        "^(?:co |managing |company |business |franchise )?owner(?: at .+)?$",
+        "^(?:co )?founder(?: at .+)?$", "^ceo$", "^chief executive officer$", "^president(?: at .+)?$",
+        "^general manager$", "^gm$", "^managing director$"
+      ],
+      "compound_separators_pattern": "\\s*(?:/|&|,|;|\\||\\band\\b)\\s*|\\s+[-–]\\s+|(?<=owner)-|(?<=president)-|(?<=founder)-",
+      "reliable_source_fields": ["job_title"],
+      "context_only_fields": ["headline"],
+      "evidence_status_field": "source_title_evidence_status",
+      "provisional_evidence_statuses": ["stale", "conflicting", "ambiguous"],
+      "reliable_non_target_patterns": [
+        "^product owner$", "^process owner$", "^executive assistant$", "^assistant to the president$"
+      ],
+      "ambiguous_title_terms": ["executive", "leadership", "management"],
+      "ambiguous_scope_patterns": [],
+      "missing_vague_or_conflicting": "continue_provisionally"
+    },
+    "harvest_boundary": {
+      "may_resolve": ["current_person_identity", "current_employer_relationship", "current_role_title"],
+      "may_not_resolve": ["company_geography", "employee_count", "revenue", "industry", "company_type"]
+    }
+  },
+  "run_gates": {"external_run_approved": false, "runnable": false}
+}

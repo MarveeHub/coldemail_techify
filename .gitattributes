@@ -1,0 +1,2 @@
+# Keep repository text consistent on every supported operating system.
+* text=auto eol=lf

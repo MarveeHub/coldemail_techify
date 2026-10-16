@@ -1,0 +1,247 @@
+{
+  "accents": {},
+  "ids": {},
+  "callouts": {
+    "Keep keys out of chat.": "warn",
+    "This is a paid step.": "warn"
+  },
+  "screenshots": {
+    "github-home.png": {
+      "annotations": []
+    },
+    "github-sign-in.png": {
+      "maxWidth": 500,
+      "annotations": [
+        { "label": "Type your email or GitHub name.", "x": 4.1, "y": 26.9, "width": 91.8, "height": 7.0 },
+        { "label": "Type your password.", "x": 4.1, "y": 41.0, "width": 91.8, "height": 7.0 },
+        { "label": "Click Sign in.", "x": 4.1, "y": 50.8, "width": 91.8, "height": 7.2 },
+        { "label": "No account? Click Create an account.", "x": 21.8, "y": 87.7, "width": 56.5, "height": 3.2 }
+      ]
+    },
+    "github-use-template.png": {
+      "annotations": []
+    },
+    "github-create-repository.png": {
+      "maxWidth": 760,
+      "annotations": []
+    },
+    "antigravity-home.png": {
+      "annotations": []
+    },
+    "antigravity-ide-download.png": {
+      "maxWidth": 650,
+      "annotations": []
+    },
+    "antigravity-ready.png": {
+      "annotations": []
+    },
+    "antigravity-open-or-clone.png": {
+      "maxWidth": 403,
+      "annotations": []
+    },
+    "antigravity-github-allow.png": {
+      "maxWidth": 530,
+      "annotations": []
+    },
+    "antigravity-github-code.png": {
+      "maxWidth": 520,
+      "annotations": []
+    },
+    "antigravity-github-authorize.png": {
+      "maxWidth": 500,
+      "annotations": []
+    },
+    "antigravity-select-repository.png": {
+      "maxWidth": 735,
+      "annotations": []
+    },
+    "antigravity-select-destination.png": {
+      "maxWidth": 500,
+      "annotations": []
+    },
+    "antigravity-open-repository.png": {
+      "maxWidth": 530,
+      "annotations": []
+    },
+    "antigravity-trust-authors.png": {
+      "maxWidth": 525,
+      "annotations": []
+    },
+    "antigravity-extensions.png": {
+      "maxWidth": 280,
+      "frameless": true,
+      "annotations": []
+    },
+    "antigravity-install-claude.png": {
+      "maxWidth": 500,
+      "annotations": []
+    },
+    "antigravity-install-codex.png": {
+      "maxWidth": 500,
+      "annotations": []
+    },
+    "antigravity-claude-sign-in.png": {
+      "maxWidth": 500,
+      "annotations": []
+    },
+    "antigravity-claude-new-session.png": {
+      "maxWidth": 500,
+      "annotations": []
+    },
+    "antigravity-agent-icons.png": {
+      "maxWidth": 500,
+      "annotations": []
+    },
+    "agent-setup-start.png": {
+      "scale": 1.15,
+      "annotations": []
+    },
+    "agent-account-setup.png": {
+      "scale": 1.15,
+      "annotations": []
+    },
+    "agent-credentials-check.png": {
+      "scale": 1.15,
+      "annotations": []
+    },
+    "agent-railway-authorization.png": {
+      "scale": 1.15,
+      "annotations": []
+    },
+    "agent-railway-linking.png": {
+      "scale": 1.15,
+      "annotations": []
+    },
+    "agent-railway-connected.png": {
+      "scale": 1.15,
+      "annotations": []
+    },
+    "convex-device-activation.png": {
+      "maxWidth": 500,
+      "annotations": []
+    },
+    "convex-device-connected.png": {
+      "maxWidth": 500,
+      "annotations": []
+    },
+    "agent-convex-database-name.png": {
+      "scale": 1.15,
+      "annotations": []
+    },
+    "agent-tools-connected.png": {
+      "scale": 1.15,
+      "annotations": []
+    },
+    "agent-campaign-handoff.png": {
+      "scale": 1.15,
+      "annotations": []
+    },
+    "agent-brief-review.png": {
+      "scale": 1.15,
+      "annotations": []
+    },
+    "agent-strategy-ready.png": {
+      "scale": 1.15,
+      "annotations": []
+    },
+    "agent-copy-review.png": {
+      "scale": 1.15,
+      "annotations": []
+    },
+    "agent-copy-save.png": {
+      "scale": 1.15,
+      "annotations": []
+    },
+    "agent-existing-mailboxes.png": {
+      "scale": 1.15,
+      "annotations": []
+    },
+    "agent-warmup-approval.png": {
+      "scale": 1.15,
+      "annotations": []
+    },
+    "agent-warmup-active.png": {
+      "scale": 1.15,
+      "annotations": []
+    },
+    "agent-railway-plan.png": {
+      "scale": 1.15,
+      "annotations": []
+    },
+    "antigravity-codex-sign-in.png": {
+      "maxWidth": 500,
+      "annotations": []
+    },
+    "antigravity-codex-panel.png": {
+      "annotations": []
+    },
+    "vscode-home.png": {
+      "annotations": []
+    },
+    "vscode-download-options.png": {
+      "annotations": []
+    },
+    "vscode-open-folder.png": {
+      "maxWidth": 500,
+      "annotations": []
+    },
+    "vscode-source-control.png": {
+      "maxWidth": 500,
+      "annotations": []
+    },
+    "vscode-clone-github.png": {
+      "maxWidth": 650,
+      "annotations": []
+    },
+    "vscode-ready.png": {
+      "annotations": []
+    },
+    "instantly-login.png": {
+      "sideBySide": true,
+      "annotations": []
+    },
+    "instantly-sign-up.png": {
+      "sideBySide": true,
+      "annotations": []
+    },
+    "instantly-outbound-plans.png": {
+      "maxWidth": 700,
+      "annotations": []
+    },
+    "inbox-create-account.png": {
+      "maxWidth": 500,
+      "annotations": []
+    },
+    "inbox-billing-empty.png": {
+      "maxWidth": 700,
+      "annotations": []
+    },
+    "inbox-payment-form.png": {
+      "maxWidth": 500,
+      "annotations": []
+    },
+    "inbox-billing-added.png": {
+      "maxWidth": 700,
+      "annotations": []
+    },
+    "railway-billing.png": {
+      "annotations": []
+    },
+    "railway-hobby-subscribe.png": {
+      "maxWidth": 775,
+      "annotations": []
+    },
+    "convex-home.png": {
+      "maxWidth": 800,
+      "annotations": []
+    },
+    "convex-login.png": {
+      "maxWidth": 560,
+      "annotations": []
+    },
+    "convex-ready.png": {
+      "maxWidth": 800,
+      "annotations": []
+    }
+  }
+}

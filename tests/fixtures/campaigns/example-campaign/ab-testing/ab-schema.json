@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "campaign_slug": "example-campaign",
+  "platform": "instantly",
+  "tracking": {
+    "open_tracking": false,
+    "link_tracking": false,
+    "winner_selection": "manual",
+    "primary_metrics": ["reply_rate", "positive_reply_rate"],
+    "secondary_metrics": ["bounce_rate", "opt_out_rate"],
+    "winner_rule": "A human reviews sufficient outcome data before selecting a winner."
+  },
+  "variants": [
+    {
+      "sequence_position": 1, "role": "pitch", "variant_id": "pitch-short-check-v1",
+      "subject": "operations question",
+      "body": "{{greeting}}\n\n{{personalization}}\n\nI made a short operations check to help teams decide whether a closer review is worthwhile.\n\n{{RANDOM | Would it be useful if I sent it over? | Want me to send it over?}}\n\nAlex Morgan\nExample Operations",
+      "hypothesis": "A concise diagnostic offer will earn relevant replies.", "primary_metric": "positive_reply_rate",
+      "changed_factor": "diagnostic_angle", "relevance_basis": ["category", "prospect_specific", "combined"],
+      "proof_type": "approved_category_or_prospect_evidence", "intended_icp_segment": "qualified_example_operations_team",
+      "enabled_for_launch": false
+    },
+    {
+      "sequence_position": 1, "role": "pitch", "variant_id": "pitch-workload-v1",
+      "subject": "operations question",
+      "body": "{{greeting}}\n\n{{personalization}}\n\nI made a short operations check for teams that want to improve the process without creating another internal project.\n\n{{RANDOM | Would it be useful if I sent it over? | Want me to send it over?}}\n\nAlex Morgan\nExample Operations",
+      "hypothesis": "The workload angle will resonate with busy teams.", "primary_metric": "positive_reply_rate",
+      "changed_factor": "workload_angle", "relevance_basis": ["category", "prospect_specific", "combined"],
+      "proof_type": "approved_category_or_prospect_evidence", "intended_icp_segment": "qualified_example_operations_team",
+      "enabled_for_launch": true
+    },
+    {
+      "sequence_position": 1, "role": "pitch", "variant_id": "pitch-review-v1",
+      "subject": "operations question",
+      "body": "{{greeting}}\n\n{{personalization}}\n\nA quick check can show whether the current process deserves a closer review.\n\n{{RANDOM | Would it be useful if I sent it over? | Want me to send it over?}}\n\nAlex Morgan\nExample Operations",
+      "hypothesis": "The review angle will create useful curiosity.", "primary_metric": "positive_reply_rate",
+      "changed_factor": "review_angle", "relevance_basis": ["category", "prospect_specific", "combined"],
+      "proof_type": "approved_category_or_prospect_evidence", "intended_icp_segment": "qualified_example_operations_team",
+      "enabled_for_launch": false
+    },
+    {
+      "sequence_position": 2, "role": "nudge", "variant_id": "nudge-context-v1",
+      "subject": "operations question",
+      "body": "{{greeting}}\n\nThe check is designed to show whether the current process deserves more attention.\n\n{{RANDOM | Want me to send it over? | Would it be useful if I sent it over?}}\n\nAlex Morgan\nExample Operations",
+      "hypothesis": "Additional context will clarify the offer.", "primary_metric": "reply_rate",
+      "changed_factor": "context_angle", "relevance_basis": ["category"], "proof_type": "none",
+      "intended_icp_segment": "qualified_example_operations_team", "enabled_for_launch": false
+    },
+    {
+      "sequence_position": 2, "role": "nudge", "variant_id": "nudge-decision-v1",
+      "subject": "operations question",
+      "body": "{{greeting}}\n\nThe check answers one practical question: is deeper work actually warranted?\n\n{{RANDOM | Want me to send it over? | Would it be useful if I sent it over?}}\n\nAlex Morgan\nExample Operations",
+      "hypothesis": "A clear decision frame will earn more replies.", "primary_metric": "reply_rate",
+      "changed_factor": "decision_angle", "relevance_basis": ["category"], "proof_type": "none",
+      "intended_icp_segment": "qualified_example_operations_team", "enabled_for_launch": true
+    }
+  ]
+}

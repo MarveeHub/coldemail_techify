@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "provider": "apify",
+  "actor_id": "harvestapi/linkedin-profile-scraper",
+  "status": "validated",
+  "purpose": "current_person_identity_current_employer_relationship_and_current_role_validation",
+  "observed_output_fields": [
+    "id", "publicIdentifier", "linkedinUrl", "firstName", "lastName", "companyWebsites",
+    "emails", "headline", "location", "verified", "currentPosition", "experience", "originalQuery"
+  ],
+  "fields": {},
+  "policies": {
+    "all_current_present_roles_must_be_inspected": true,
+    "harvest_is_company_icp_authority": false,
+    "harvest_is_work_email_source": false,
+    "personal_or_free_email_allowed": false,
+    "harvest_email_status_is_final_verification": false,
+    "independent_email_verification_required_for_deployable_email": true
+  }
+}

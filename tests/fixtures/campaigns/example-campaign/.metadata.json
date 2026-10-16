@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "campaign_name": "example-campaign",
+  "confirmed_decisions": {
+    "external_identity": {
+      "brand": "Example Operations",
+      "sender": "Alex Morgan",
+      "internal_only_prohibited_external_identity": "Internal Delivery Partner"
+    }
+  }
+}

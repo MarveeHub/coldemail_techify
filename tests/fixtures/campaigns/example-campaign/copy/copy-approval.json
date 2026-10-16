@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "campaign_slug": "example-campaign",
+  "copy_sha256": "8c07757f1be4347e027a03c7ff831594d7524747d0fa92725a001d855f7318b1",
+  "approved_at": "2030-01-03T10:00:00.000Z",
+  "approval_statement": "Yes, I approve this email copy.",
+  "ab_testing_enabled": true,
+  "step_count": 2,
+  "variant_count": 2
+}

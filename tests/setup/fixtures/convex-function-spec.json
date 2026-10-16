@@ -1,0 +1,454 @@
+{
+  "_comment": "Captured from a real Convex deployment of this repository. Identifiers are spelled the way function-spec spells them - module.js:export - which is the point of the fixture. The deployment URL is synthetic.",
+  "url": "https://brave-otter-412.convex.cloud",
+  "functions": [
+    {
+      "identifier": "campaigns.js:upsert",
+      "functionType": "Mutation",
+      "visibility": {
+        "kind": "internal"
+      }
+    },
+    {
+      "identifier": "events.js:record",
+      "functionType": "Mutation",
+      "visibility": {
+        "kind": "internal"
+      }
+    },
+    {
+      "identifier": "funnel.js:campaignSummary",
+      "functionType": "Query",
+      "visibility": {
+        "kind": "internal"
+      }
+    },
+    {
+      "identifier": "funnel.js:record",
+      "functionType": "Mutation",
+      "visibility": {
+        "kind": "internal"
+      }
+    },
+    {
+      "identifier": "health.js:check",
+      "functionType": "Query",
+      "visibility": {
+        "kind": "internal"
+      }
+    },
+    {
+      "identifier": "infrastructure.js:recordInfrastructureOrder",
+      "functionType": "Mutation",
+      "visibility": {
+        "kind": "internal"
+      }
+    },
+    {
+      "identifier": "infrastructure.js:upsertDomain",
+      "functionType": "Mutation",
+      "visibility": {
+        "kind": "internal"
+      }
+    },
+    {
+      "identifier": "infrastructure.js:upsertMailbox",
+      "functionType": "Mutation",
+      "visibility": {
+        "kind": "internal"
+      }
+    },
+    {
+      "identifier": "leads.js:applyQualification",
+      "functionType": "Mutation",
+      "visibility": {
+        "kind": "internal"
+      }
+    },
+    {
+      "identifier": "leads.js:applyRoutingBatch",
+      "functionType": "Mutation",
+      "visibility": {
+        "kind": "internal"
+      }
+    },
+    {
+      "identifier": "leads.js:applySuppression",
+      "functionType": "Mutation",
+      "visibility": {
+        "kind": "internal"
+      }
+    },
+    {
+      "identifier": "leads.js:applyValidationBatch",
+      "functionType": "Mutation",
+      "visibility": {
+        "kind": "internal"
+      }
+    },
+    {
+      "identifier": "leads.js:claimInvalidEmailRecovery",
+      "functionType": "Mutation",
+      "visibility": {
+        "kind": "internal"
+      }
+    },
+    {
+      "identifier": "leads.js:exhaustInvalidEmailRecovery",
+      "functionType": "Mutation",
+      "visibility": {
+        "kind": "internal"
+      }
+    },
+    {
+      "identifier": "leads.js:getInvalidEmailRecoveryState",
+      "functionType": "Query",
+      "visibility": {
+        "kind": "internal"
+      }
+    },
+    {
+      "identifier": "leads.js:importCandidates",
+      "functionType": "Mutation",
+      "visibility": {
+        "kind": "internal"
+      }
+    },
+    {
+      "identifier": "messages.js:upsertOutboundBatch",
+      "functionType": "Mutation",
+      "visibility": {
+        "kind": "internal"
+      }
+    },
+    {
+      "identifier": "metrics.js:upsertDailySnapshot",
+      "functionType": "Mutation",
+      "visibility": {
+        "kind": "internal"
+      }
+    },
+    {
+      "identifier": "personalization.js:applyBatch",
+      "functionType": "Mutation",
+      "visibility": {
+        "kind": "internal"
+      }
+    },
+    {
+      "identifier": "pipeline.js:advanceSourcingBatch",
+      "functionType": "Mutation",
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "identifier": "pipeline.js:applySourcingEmployment",
+      "functionType": "Mutation",
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "identifier": "pipeline.js:applySourcingQualification",
+      "functionType": "Mutation",
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "identifier": "pipeline.js:completeLeadUpload",
+      "functionType": "Mutation",
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "identifier": "pipeline.js:completeProviderRequest",
+      "functionType": "Mutation",
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "identifier": "pipeline.js:fail",
+      "functionType": "Mutation",
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "identifier": "pipeline.js:failProviderRequest",
+      "functionType": "Mutation",
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "identifier": "pipeline.js:finish",
+      "functionType": "Mutation",
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "identifier": "pipeline.js:getLeadUploadCandidate",
+      "functionType": "Query",
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "identifier": "pipeline.js:getProviderRequest",
+      "functionType": "Query",
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "identifier": "pipeline.js:getSourcingBatch",
+      "functionType": "Query",
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "identifier": "pipeline.js:importSourcedCandidates",
+      "functionType": "Mutation",
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "identifier": "pipeline.js:ingestSourcingVerifications",
+      "functionType": "Mutation",
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "identifier": "pipeline.js:listEligibleLeadUploads",
+      "functionType": "Query",
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "identifier": "pipeline.js:listSourcedCandidateIds",
+      "functionType": "Query",
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "identifier": "pipeline.js:markLeadUploadAttempted",
+      "functionType": "Mutation",
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "identifier": "pipeline.js:markLeadUploadNeedsReview",
+      "functionType": "Mutation",
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "identifier": "pipeline.js:markProviderRequestAttempted",
+      "functionType": "Mutation",
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "identifier": "pipeline.js:markProviderRequestNeedsReview",
+      "functionType": "Mutation",
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "identifier": "pipeline.js:openSourcingBatch",
+      "functionType": "Mutation",
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "identifier": "pipeline.js:prepareLeadUpload",
+      "functionType": "Mutation",
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "identifier": "pipeline.js:prepareProviderRequest",
+      "functionType": "Mutation",
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "identifier": "pipeline.js:recordInfrastructureState",
+      "functionType": "Mutation",
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "identifier": "pipeline.js:recordInstantlyCampaign",
+      "functionType": "Mutation",
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "identifier": "pipeline.js:recordProviderRequestExternalRun",
+      "functionType": "Mutation",
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "identifier": "pipeline.js:recoverLeadUpload",
+      "functionType": "Mutation",
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "identifier": "pipeline.js:sourcingAllowance",
+      "functionType": "Query",
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "identifier": "pipeline.js:start",
+      "functionType": "Mutation",
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "identifier": "pipeline.js:status",
+      "functionType": "Query",
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "identifier": "pipeline.js:syncBackgroundUploadApproval",
+      "functionType": "Mutation",
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "identifier": "pipeline.js:syncSourcingEnvelope",
+      "functionType": "Mutation",
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "identifier": "providerRuns.js:byRequest",
+      "functionType": "Query",
+      "visibility": {
+        "kind": "internal"
+      }
+    },
+    {
+      "identifier": "providerRuns.js:complete",
+      "functionType": "Mutation",
+      "visibility": {
+        "kind": "internal"
+      }
+    },
+    {
+      "identifier": "providerRuns.js:fail",
+      "functionType": "Mutation",
+      "visibility": {
+        "kind": "internal"
+      }
+    },
+    {
+      "identifier": "providerRuns.js:markAttempted",
+      "functionType": "Mutation",
+      "visibility": {
+        "kind": "internal"
+      }
+    },
+    {
+      "identifier": "providerRuns.js:markNeedsReview",
+      "functionType": "Mutation",
+      "visibility": {
+        "kind": "internal"
+      }
+    },
+    {
+      "identifier": "providerRuns.js:prepare",
+      "functionType": "Mutation",
+      "visibility": {
+        "kind": "internal"
+      }
+    },
+    {
+      "identifier": "providerRuns.js:recordExternalRun",
+      "functionType": "Mutation",
+      "visibility": {
+        "kind": "internal"
+      }
+    },
+    {
+      "identifier": "providerRuns.js:recordSourcingEnvelope",
+      "functionType": "Mutation",
+      "visibility": {
+        "kind": "internal"
+      }
+    },
+    {
+      "identifier": "providerRuns.js:sourcingEnvelopeUsage",
+      "functionType": "Query",
+      "visibility": {
+        "kind": "internal"
+      }
+    },
+    {
+      "identifier": "replies.js:upsertBatch",
+      "functionType": "Mutation",
+      "visibility": {
+        "kind": "internal"
+      }
+    },
+    {
+      "identifier": "reports.js:campaignPerformance",
+      "functionType": "Query",
+      "visibility": {
+        "kind": "internal"
+      }
+    },
+    {
+      "identifier": "reports.js:campaignReadiness",
+      "functionType": "Query",
+      "visibility": {
+        "kind": "internal"
+      }
+    },
+    {
+      "identifier": "verifications.js:expireStaleBatch",
+      "functionType": "Mutation",
+      "visibility": {
+        "kind": "internal"
+      }
+    },
+    {
+      "identifier": "verifications.js:ingestBatch",
+      "functionType": "Mutation",
+      "visibility": {
+        "kind": "internal"
+      }
+    }
+  ]
+}

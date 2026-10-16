@@ -1,0 +1,61 @@
+{
+  "name": "cold-email-template",
+  "version": "1.0.0",
+  "description": "Private Techify AI template for building safe client-owned cold-email campaigns.",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "setup:agent": "node scripts/setup/agent-cli.ts",
+    "credentials:prepare": "node scripts/setup/prepare-credentials.ts",
+    "docs:sop": "node scripts/docs/build-sop.ts",
+    "docs:sop:check": "node scripts/docs/build-sop.ts --check",
+    "template:export": "node scripts/export-template.mjs",
+    "template:update": "node scripts/update-template.mjs",
+    "apify:contracts": "node scripts/apify/audit-contracts.ts",
+    "test:setup": "vitest run tests/setup",
+    "test:docs": "vitest run tests/docs",
+    "test": "vitest run",
+    "test:convex": "vitest run tests/convex",
+    "test:pipeline": "vitest run tests/pipeline tests/convex/pipeline.test.ts",
+    "build:pipeline": "tsc --project pipeline/tsconfig.build.json",
+    "pipeline:scheduled": "node dist/pipeline/scheduled-cli.js",
+    "campaign:instantly:prepare": "npm run build:pipeline --silent && node --env-file-if-exists=.env dist/pipeline/prepare-paused-campaign-cli.js",
+    "campaign:upload": "npm run build:pipeline --silent && node scripts/campaign/upload-cli.ts",
+    "typecheck": "npm run typecheck:convex && npm run typecheck:pipeline && npm run typecheck:setup",
+    "typecheck:convex": "tsc --project convex/tsconfig.json --noEmit",
+    "typecheck:pipeline": "tsc --project pipeline/tsconfig.json --noEmit",
+    "typecheck:setup": "tsc --project scripts/tsconfig.json --noEmit",
+    "campaign:copy": "npm run build:pipeline --silent && node scripts/campaign/copy-cli.ts",
+    "campaign:config": "npm run build:pipeline --silent && node scripts/campaign/config-cli.ts",
+    "campaign:infra": "npm run build:pipeline --silent && node --env-file-if-exists=.env scripts/campaign/infra-cli.ts",
+    "campaign:sourcing": "npm run build:pipeline --silent && node --env-file-if-exists=.env scripts/campaign/sourcing-cli.ts",
+    "railway:variables": "npm run build:pipeline --silent && node scripts/railway/configure-variables.ts"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Techify-AI/Cold-Email-Template.git"
+  },
+  "keywords": [],
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/Techify-AI/Cold-Email-Template/issues"
+  },
+  "homepage": "https://github.com/Techify-AI/Cold-Email-Template#readme",
+  "devDependencies": {
+    "convex": "^1.43.0",
+    "convex-test": "^0.0.55",
+    "railway": "3.10.0",
+    "typescript": "^7.0.2",
+    "vitest": "^4.1.11"
+  },
+  "dependencies": {
+    "mammoth": "^1.12.2",
+    "pdfjs-dist": "^6.3.289"
+  },
+  "allowScripts": {
+    "esbuild@0.27.0": true,
+    "fsevents@2.3.3": true
+  },
+  "private": true
+}

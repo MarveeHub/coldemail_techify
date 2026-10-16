@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "campaign_slug": "example-campaign",
+  "platform": "instantly",
+  "materialization_policy": {
+    "all_rendered_variables_must_be_nonblank_before_upload": true,
+    "instantly_missing_value_behavior_is_not_a_fallback": true,
+    "personalization_provider_neutral": true,
+    "personalization_live_generation_enabled": false,
+    "personalization_human_review_required": true
+  },
+  "variables": {
+    "email": {
+      "kind": "standard", "source": "leads.normalizedEmail", "example": "sam@example.test",
+      "required": true, "used_in_copy": false, "fallback": {"mode": "block", "route": "email_verification_pending"}
+    },
+    "firstName": {
+      "kind": "standard", "source": "leads.firstName", "example": "Sam",
+      "required": false, "used_in_copy": false, "fallback": {"mode": "derive", "target": "greeting"}
+    },
+    "lastName": {
+      "kind": "standard", "source": "leads.lastName", "example": "Taylor",
+      "required": false, "used_in_copy": false, "fallback": {"mode": "omit"}
+    },
+    "companyName": {
+      "kind": "standard", "source": "leads.currentCompanyName_then_companyName", "example": "Example Works",
+      "required": true, "used_in_copy": false, "fallback": {"mode": "block", "route": "employment_review"}
+    },
+    "jobTitle": {
+      "kind": "custom", "source": "leads.currentJobTitle_then_jobTitle", "example": "Operations Director",
+      "required": false, "used_in_copy": false, "fallback": {"mode": "omit"}
+    },
+    "greeting": {
+      "kind": "custom", "source": "trusted trimmed leads.firstName formatted as a complete greeting line", "example": "Hi Sam,",
+      "required": true, "used_in_copy": true, "fallback": {"mode": "literal", "value": "Hello,"}
+    },
+    "personalization": {
+      "kind": "custom", "source": "human-approved leads.personalizationLine", "example": "Your site describes a distributed production team.",
+      "required": true, "used_in_copy": true,
+      "fallback": {
+        "mode": "literal",
+        "value": "Many growing operations teams are trying to improve their processes without creating another internal project.",
+        "basis": "category",
+        "provenance_key": "strategy:operations_process_burden"
+      }
+    },
+    "personalizationBasis": {
+      "kind": "custom", "source": "leads.personalizationBasis", "example": "prospect_specific",
+      "required": true, "used_in_copy": false, "allowed_values": ["category", "prospect_specific", "combined"],
+      "fallback": {"mode": "literal", "value": "category", "when": "personalization fallback is materialized"}
+    }
+  }
+}
