@@ -60,6 +60,9 @@ describe("the client path is graphical and explicit", () => {
     expect(text).toContain("Do not click **GitHub Repository**");
     expect(text).toContain("Railway selects **All workspaces and projects** by default");
     expect(text).toContain("persistent Railway CLI access");
+    expect(text).toContain("Click **Only select repositories**");
+    expect(text).toContain("Do not create the cron job yourself");
+    expect(text).toContain("This check creates nothing in Render");
   });
 
   it("keeps the cover free of redundant audience and exclusion copy", async () => {
@@ -128,26 +131,28 @@ describe("the client path is graphical and explicit", () => {
     expect(helpLinks.every((match) => html.includes(`id="${match[2]}"`))).toBe(true);
   });
 
-  it("keeps credentials out of chat and separates local from Railway values", async () => {
+  it("keeps credentials out of chat and separates local from Render values", async () => {
     const text = await source();
     expect(text).toContain("Keep keys out of chat");
     expect(text).toContain("`.env` holds keys used on your computer");
-    expect(text).toContain("Railway **Variables** holds keys used by Railway");
+    expect(text).toContain("Render **Environment Variables** holds keys used by Render");
     expect(text).toContain("They are two different places");
   });
 
-  it("keeps Railway configuration agent-owned and client-readable", async () => {
+  it("keeps Render and Railway configuration agent-owned and client-readable", async () => {
     const text = await source();
-    const railway = text.slice(
-      text.indexOf("## Step 16. Review the Railway deployment plan"),
+    const render = text.slice(
+      text.indexOf("## Step 16. Approve the background job"),
       text.indexOf("## Step 18. Approve the paused Instantly campaign"),
     );
 
-    expect(railway).toContain("You do not copy API keys into Railway");
-    expect(railway).toContain("securely adds only the values the background sourcing service needs");
-    expect(railway).toContain("background sourcing switched off");
-    expect(railway).not.toContain("| Variable | Initial value or source |");
-    expect(railway).not.toContain("`CONVEX_DEPLOY_KEY`");
+    expect(render).toContain("You do not copy keys into Render");
+    expect(render).toContain("Both switches start off");
+    expect(render).toContain("Do not create a service in Render yourself");
+    expect(render).toContain("You do not copy API keys into Railway");
+    expect(render).toContain("securely adds only the values the background sourcing service needs");
+    expect(render).not.toContain("| Variable | Initial value or source |");
+    expect(render).not.toContain("`CONVEX_DEPLOY_KEY`");
   });
 
   it("ends tool connection before the business conversation begins", async () => {
@@ -155,7 +160,7 @@ describe("the client path is graphical and explicit", () => {
     const connectTools = text.slice(text.indexOf("# PART 3"), text.indexOf("# PART 4"));
     const build = text.slice(text.indexOf("# PART 4"), text.indexOf("# PART 5"));
 
-    expect(connectTools).toContain("## Step 46. Finish connecting your tools");
+    expect(connectTools).toContain("## Step 52. Finish connecting your tools");
     expect(connectTools).toContain("repository and tools are ready");
     expect(connectTools).not.toContain("offer document");
     expect(connectTools).not.toContain("campaign questions");
@@ -174,7 +179,7 @@ describe("the client path is graphical and explicit", () => {
       "approve the email copy",
       "approve the displayed purchase and possible added tax",
       "Approve the paid lead search",
-      "Approve the deployment",
+      "Approve the background job",
       "Approve the paused Instantly campaign",
       "Approve the lead upload",
       "Approve launch separately",
@@ -249,7 +254,7 @@ describe("the client path is graphical and explicit", () => {
 
     const billing = text.slice(
       text.indexOf("## Step 35. Set up Railway billing"),
-      text.indexOf("## Step 36. Open Convex"),
+      text.indexOf("## Step 36. Open Render"),
     );
     const actions = [
       "expand **Settings**",
@@ -257,6 +262,25 @@ describe("the client path is graphical and explicit", () => {
       "Click **Unlock** beside **Unlock Hobby plan**",
       "Enter your card details",
       "Click **Subscribe to Hobby Plan**",
+    ];
+    expect(actions.every((action) => billing.includes(action))).toBe(true);
+    const positions = actions.map((action) => billing.indexOf(action));
+    expect(positions).toEqual([...positions].sort((a, b) => a - b));
+  });
+
+  it("explains the Render minimum and that adding a card charges nothing", async () => {
+    const text = await source();
+    expect(text).toContain("Render has no free plan for background jobs");
+    expect(text).toContain("**at least $1 per month**");
+    expect(text).toContain("**Adding a card does not charge you.**");
+
+    const billing = text.slice(
+      text.indexOf("## Step 39. Add a card in Render"),
+      text.indexOf("## Step 40. Create the Render key"),
+    );
+    const actions = [
+      "Click **Billing**",
+      "Under **Payment Method**, add your card",
     ];
     expect(actions.every((action) => billing.includes(action))).toBe(true);
     const positions = actions.map((action) => billing.indexOf(action));
@@ -299,7 +323,7 @@ describe("screenshot work is explicit", () => {
     const manifest = JSON.parse(await readFile(MANIFEST, "utf8")) as {
       screenshots: Array<{ tab: string; step: number }>;
     };
-    const expected = { start: 5, "coding-ide": 10, campaign: 43, "api-keys": 23, help: 11 };
+    const expected = { start: 5, "coding-ide": 10, campaign: 52, "api-keys": 23, help: 11 };
     for (const [tab, count] of Object.entries(expected)) {
       const steps = manifest.screenshots
         .filter((entry) => entry.tab === tab)

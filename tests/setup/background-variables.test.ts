@@ -3,9 +3,9 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
-  buildRailwayVariableValues,
-  RAILWAY_SCHEDULED_VARIABLE_NAMES,
-} from "../../scripts/railway/variables";
+  buildBackgroundVariableValues,
+  BACKGROUND_VARIABLE_NAMES,
+} from "../../scripts/background/variables";
 
 const valid = {
   campaignSlug: "example-campaign",
@@ -18,9 +18,9 @@ const valid = {
 
 describe("Railway variable transfer", () => {
   it("builds only the scheduled runtime variables and keeps sourcing disabled", () => {
-    const values = buildRailwayVariableValues(valid);
+    const values = buildBackgroundVariableValues(valid);
 
-    expect(Object.keys(values).sort()).toEqual([...RAILWAY_SCHEDULED_VARIABLE_NAMES].sort());
+    expect(Object.keys(values).sort()).toEqual([...BACKGROUND_VARIABLE_NAMES].sort());
     expect(values.PIPELINE_ENVIRONMENT).toBe("production");
     expect(values.PIPELINE_SCHEDULE_ENABLED).toBe("false");
     expect(values.PIPELINE_UPLOAD_ENABLED).toBe("false");
@@ -29,9 +29,9 @@ describe("Railway variable transfer", () => {
   });
 
   it("refuses placeholders and a development deploy key for production", () => {
-    expect(() => buildRailwayVariableValues({ ...valid, apifyToken: "<YOUR_APIFY_TOKEN>" }))
+    expect(() => buildBackgroundVariableValues({ ...valid, apifyToken: "<YOUR_APIFY_TOKEN>" }))
       .toThrow("APIFY_API_TOKEN is missing or still contains a placeholder");
-    expect(() => buildRailwayVariableValues({
+    expect(() => buildBackgroundVariableValues({
       ...valid,
       convexDeployKey: "dev:example-campaign-123|synthetic",
     })).toThrow("campaign_production_on_development_database");

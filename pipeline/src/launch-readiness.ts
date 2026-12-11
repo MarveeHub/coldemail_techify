@@ -26,7 +26,6 @@ const CONVEX_GATE_REASONS: Record<string, string> = {
   warmupReady: "Mailbox warmup has not met the required time and score on every mailbox.",
   hasDeployableLeads: "There are no deployable leads.",
   verificationFresh: "Email verification for the deployable leads is missing or expired.",
-  verificationBounceRateBelowThreePercent: "The estimated bounce rate is not below three percent.",
 };
 
 /**

@@ -1,9 +1,9 @@
 import { spawnSync } from "node:child_process";
 import { loadCredential } from "../setup/environment.ts";
 import {
-  buildRailwayVariableValues,
-  RAILWAY_SCHEDULED_VARIABLE_NAMES,
-} from "./variables.ts";
+  buildBackgroundVariableValues,
+  BACKGROUND_VARIABLE_NAMES,
+} from "../background/variables.ts";
 
 const PIPELINE_CONFIG_BUILD = "../../dist/pipeline/config.js";
 type LoadCampaignConfig = typeof import("../../pipeline/src/config.ts").loadCampaignConfig;
@@ -46,7 +46,7 @@ async function main(): Promise<void> {
   const config = await loadCampaignConfig(campaignSlug);
   railway(["status", "--json"]);
 
-  const values = buildRailwayVariableValues({
+  const values = buildBackgroundVariableValues({
     campaignSlug,
     environment: config.environment,
     apifyToken: await credential("APIFY_API_TOKEN"),
@@ -55,7 +55,7 @@ async function main(): Promise<void> {
     pipelineServiceToken: await credential("PIPELINE_SERVICE_TOKEN"),
   });
 
-  for (const name of RAILWAY_SCHEDULED_VARIABLE_NAMES) {
+  for (const name of BACKGROUND_VARIABLE_NAMES) {
     railway([
       "variable", "set", name, "--stdin", "--skip-deploys",
       "--service", service, "--environment", "production", "--json",
@@ -73,7 +73,7 @@ async function main(): Promise<void> {
   const listed = JSON.parse(railway([
     "variable", "list", "--service", service, "--environment", "production", "--json",
   ])) as Record<string, unknown>;
-  const missing: string[] = RAILWAY_SCHEDULED_VARIABLE_NAMES.filter((name) => !(name in listed));
+  const missing: string[] = BACKGROUND_VARIABLE_NAMES.filter((name) => !(name in listed));
   if (includeInstantly && !("INSTANTLY_API_KEY" in listed)) missing.push("INSTANTLY_API_KEY");
   if (missing.length > 0) throw new Error(`Railway did not report these variable names: ${missing.join(", ")}`);
 

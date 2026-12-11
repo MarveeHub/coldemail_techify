@@ -185,6 +185,13 @@
       }
     },
     {
+      "identifier": "pipeline.js:findSourcedPeople",
+      "functionType": "Query",
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
       "identifier": "pipeline.js:finish",
       "functionType": "Mutation",
       "visibility": {
@@ -228,6 +235,13 @@
     },
     {
       "identifier": "pipeline.js:listEligibleLeadUploads",
+      "functionType": "Query",
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "identifier": "pipeline.js:listHeldCandidates",
       "functionType": "Query",
       "visibility": {
         "kind": "public"

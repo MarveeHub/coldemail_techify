@@ -158,10 +158,10 @@ describe("scheduled sourcing is connected switched off", () => {
     expect(example).toContain("PIPELINE_SCHEDULE_ENABLED=false");
     expect(railway).toContain("Keep `PIPELINE_SCHEDULE_ENABLED=false`");
     // Enabling it is its own approval, after the connection is made.
-    const railwayStart = sop.search(/^## Step \d+\. Review the Railway deployment plan$/m);
+    const railwayStart = sop.search(/^## Step \d+\. Approve the background job$/m);
     const railwaySection = railwayStart < 0 ? "" : sop.slice(railwayStart, sop.indexOf("# PART 5", railwayStart));
-    expect(railwaySection).toContain("background sourcing switched off");
-    expect(railwaySection).toContain("Do not enable the sourcing switch");
+    expect(railwaySection).toContain("Both switches start off");
+    expect(railwaySection).toContain("Do not turn them on yourself");
   });
 
   it("names the module that enforces it, so the default cannot drift unnoticed", async () => {

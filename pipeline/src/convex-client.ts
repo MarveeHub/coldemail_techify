@@ -76,10 +76,10 @@ const sourcingAllowanceReference = makeFunctionReference<"query", {
 }, SourcingAllowance>("pipeline:sourcingAllowance");
 const openSourcingBatchReference = makeFunctionReference<"mutation", {
   serviceToken: string; runId: string; environment: Environment; lockToken: string;
-  batchKey: string; requestedCandidateCap: number;
+  batchKey: string; requestedCandidateCap: number; providedSourceKeys?: string[];
 }, {
   batchId: string; reattached: boolean; stage: BatchStage; status: BatchStatus;
-  requestedCandidateCap: number;
+  requestedCandidateCap: number; providedSourceKeys: string[] | null;
 }>("pipeline:openSourcingBatch");
 const advanceSourcingBatchReference = makeFunctionReference<"mutation", {
   serviceToken: string; runId: string; environment: Environment; lockToken: string;
@@ -91,7 +91,11 @@ const getSourcingBatchReference = makeFunctionReference<"query", {
   batchKey: string;
 }, {
   batchId: string; stage: BatchStage; status: BatchStatus; requestedCandidateCap: number;
+  providedSourceKeys: string[] | null;
 } | null>("pipeline:getSourcingBatch");
+const listHeldCandidatesReference = makeFunctionReference<"query", {
+  serviceToken: string; campaignSlug: string; environment: Environment; sourceKeys?: string[]; envelopeSha256?: string;
+}, { candidates: HeldCandidate[]; openBatch: boolean }>("pipeline:listHeldCandidates");
 const importSourcedCandidatesReference = makeFunctionReference<"mutation", {
   serviceToken: string; runId: string; environment: Environment; lockToken: string;
   candidates: Array<Record<string, unknown>>;
@@ -117,6 +121,10 @@ const listSourcedCandidateIdsReference = makeFunctionReference<"query", {
 }, Array<{
   sourceKey: string; candidateId: string; apifyRunId: string; apifyDatasetId: string;
 }>>("pipeline:listSourcedCandidateIds");
+const findSourcedPeopleReference = makeFunctionReference<"query", {
+  serviceToken: string; runId: string; environment: Environment; lockToken: string;
+  linkedinUrls: string[]; emails: string[];
+}, Array<{ sourceKey: string; linkedinUrl?: string; email?: string }>>("pipeline:findSourcedPeople");
 const failReference = makeFunctionReference<"mutation", {
   serviceToken: string; runId: string; environment: Environment; lockToken: string; errorCode: string;
 }, unknown>("pipeline:fail");
@@ -279,6 +287,17 @@ export class ConvexPipelineClient implements PipelineStateClient, SourcingEnvelo
   async sourcingAllowance(input: { campaignSlug: string; environment: Environment }): Promise<SourcingAllowance> {
     return await this.client.query(sourcingAllowanceReference, { ...input, serviceToken: this.serviceToken });
   }
+
+  /**
+   * Every saved lead to release (unsure leads held for the client, fit leads waiting for their
+   * checks), or the named leads in any state. `openBatch` says whether a batch under the given
+   * approval is still running.
+   */
+  async listHeldCandidates(input: {
+    campaignSlug: string; environment: Environment; sourceKeys?: string[]; envelopeSha256?: string;
+  }): Promise<{ candidates: HeldCandidate[]; openBatch: boolean }> {
+    return await this.client.query(listHeldCandidatesReference, { ...input, serviceToken: this.serviceToken });
+  }
 }
 
 /**
@@ -304,7 +323,7 @@ export class ConvexBoundedSourcingClient implements BoundedSourcingBatchState, B
     return { ...input, ...this.ownership, serviceToken: this.serviceToken };
   }
 
-  async open(input: { batchKey: string; requestedCandidateCap: number }) {
+  async open(input: { batchKey: string; requestedCandidateCap: number; providedSourceKeys?: string[] }) {
     return await this.client.mutation(openSourcingBatchReference, this.authenticated(input));
   }
 
@@ -324,9 +343,32 @@ export class ConvexBoundedSourcingClient implements BoundedSourcingBatchState, B
    */
   async getBatch(batchKey: string): Promise<{
     batchId: string; stage: BatchStage; status: BatchStatus; requestedCandidateCap: number;
-    sourcedCount?: number;
+    sourcedCount?: number; providedSourceKeys?: string[] | null;
   } | null> {
     return await this.client.query(getSourcingBatchReference, this.authenticated({ batchKey }));
+  }
+
+  async findSourcedPeople(candidates: SourcedCandidate[]): Promise<Map<string, string>> {
+    const byProfile = new Map<string, string>();
+    const byEmail = new Map<string, string>();
+    for (const candidate of candidates) {
+      if (candidate.linkedinUrl.trim()) byProfile.set(candidate.linkedinUrl.trim(), candidate.sourceKey);
+      if (candidate.workEmail) byEmail.set(candidate.workEmail.trim().toLowerCase(), candidate.sourceKey);
+    }
+    const profiles = [...byProfile.keys()];
+    const emails = [...byEmail.keys()];
+    const found = new Map<string, string>();
+    for (let start = 0; start < Math.max(profiles.length, emails.length); start += 500) {
+      const rows = await this.client.query(findSourcedPeopleReference, this.authenticated({
+        linkedinUrls: profiles.slice(start, start + 500), emails: emails.slice(start, start + 500),
+      }));
+      for (const row of rows) {
+        const own = row.linkedinUrl !== undefined ? byProfile.get(row.linkedinUrl) : byEmail.get(row.email?.trim().toLowerCase() ?? "");
+        // A match on the candidate's own key is this batch resuming, not an earlier person.
+        if (own !== undefined && (!found.has(own) || found.get(own) === own)) found.set(own, row.sourceKey);
+      }
+    }
+    return found;
   }
 
   /**
@@ -351,6 +393,8 @@ export class ConvexBoundedSourcingClient implements BoundedSourcingBatchState, B
         apifyRunId: provenance.externalRunId,
         apifyDatasetId: provenance.datasetId,
         ...(candidate.workEmail === null ? {} : { email: candidate.workEmail }),
+        // The normalized row, kept so a held lead can be released later without a new search.
+        ...sourceRowJson(candidate),
       })),
     }));
     const rows = await this.client.query(listSourcedCandidateIdsReference, this.authenticated({
@@ -369,6 +413,7 @@ export class ConvexBoundedSourcingClient implements BoundedSourcingBatchState, B
     await this.client.mutation(applySourcingQualificationReference, this.authenticated({
       updates: rows.map((row) => ({
         candidateId: row.candidateId, status: row.outcome.status, reason: row.outcome.reason,
+        ...(row.outcome.codes === undefined ? {} : { codes: row.outcome.codes }),
         ...(row.outcome.status === "do_not_contact" && row.outcome.suppressionSourceKey !== undefined
           ? { suppression: { sourceKey: row.outcome.suppressionSourceKey, createdAt: Date.now() } }
           : {}),
@@ -388,7 +433,9 @@ export class ConvexBoundedSourcingClient implements BoundedSourcingBatchState, B
         firstNameTrusted: row.outcome.status === "confirmed" && row.outcome.firstNameTrusted === true,
         // A confirmed match needs no requalification; anything else keeps the campaign
         // from treating the candidate as settled at that company.
-        currentCompanyRequalificationRequired: row.outcome.status !== "confirmed",
+        // A lead with no LinkedIn link keeps the company its source named; that is what
+        // the email check is measured against.
+        currentCompanyRequalificationRequired: row.outcome.status !== "confirmed" && row.outcome.status !== "not_checked",
         ...(row.outcome.currentJobTitle === undefined ? {} : { currentJobTitle: row.outcome.currentJobTitle }),
         ...(row.outcome.currentCompanyName === undefined ? {} : { currentCompanyName: row.outcome.currentCompanyName }),
         ...(row.outcome.currentCompanyDomain === undefined ? {} : { currentCompanyDomain: row.outcome.currentCompanyDomain }),
@@ -403,7 +450,8 @@ export class ConvexBoundedSourcingClient implements BoundedSourcingBatchState, B
             validatedAt: row.validatedAt,
           }]
           : [],
-        routingState: row.outcome.status === "confirmed" ? "email_verification_pending" : "employment_review",
+        routingState: row.outcome.status === "confirmed" || row.outcome.status === "not_checked"
+          ? "email_verification_pending" : "employment_review",
         reasonCode: row.outcome.reason.slice(0, 100),
       })),
     }));
@@ -548,4 +596,18 @@ export class ConvexProviderRunClient implements ProviderRunStateClient {
   }): Promise<ProviderRunSnapshot> {
     return await this.client.mutation(markProviderRequestNeedsReviewReference, this.authenticated(input));
   }
+}
+
+/** A saved lead to release, as Convex keeps it, with the normalized row it came from. */
+export type HeldCandidate = {
+  candidateId: string; sourceKey: string; codes: string[]; reason: string; sourceRowJson: string;
+  /** False for a lead saved before rows were kept: its row is rebuilt from fewer fields. */
+  rowSaved: boolean; apifyRunId: string; apifyDatasetId: string;
+  /** A fit lead waiting for its checks, rather than an unsure lead held for a decision. */
+  waiting: boolean;
+};
+
+function sourceRowJson(candidate: SourcedCandidate): { sourceRowJson?: string } {
+  const json = JSON.stringify(candidate.fields);
+  return json.length <= 30000 ? { sourceRowJson: json } : {};
 }

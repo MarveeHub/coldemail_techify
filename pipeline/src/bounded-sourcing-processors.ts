@@ -15,6 +15,7 @@ import { providerStartPriceUsd, providerUnitPriceUsd } from "./bounded-sourcing-
 import { parseCsv, toCsv, type CsvRow } from "./csv";
 import type { ProviderStage } from "./providers/registry";
 import type { SourcingEnvelope, SourcingProviderEntry } from "./sourcing-envelope";
+import { loadUnsureLeadRules, unsureVerdict, UNSURE_RULES_FILE } from "./unsure-lead-rules";
 
 /**
  * The real data steps for bounded campaign sourcing.
@@ -86,6 +87,8 @@ const REASON_WORDING: Record<string, string> = {
   company_relevance_conflicting_evidence: "Conflicting evidence about what the company does.",
   company_naics_missing_supporting_terms_only: "The industry code is right but nothing else confirms the fit.",
   company_country_insufficient_evidence: "Could not confirm the company is US-based.",
+  company_country_non_us: "The company is not based in the US.",
+  linkedin_and_email_conflict_with_supplied_person: "Their LinkedIn profile and email address point to different people.",
   source_title_non_target: "Their job title is not one this campaign contacts.",
   sam_and_dod_relationship_evidence_missing: "No evidence of federal or defense work.",
   sam_registration_evidence_missing: "No federal registration evidence.",
@@ -95,6 +98,7 @@ const REASON_WORDING: Record<string, string> = {
   company_independence_evidence_conflicting: "Conflicting evidence about whether the company is independent.",
   cui_confirmed_no: "The company confirmed it does not handle the sensitive data this campaign is about.",
   cui_status_unrecognized: "Could not read the company's sensitive-data status.",
+  cui_unknown: "No evidence about whether the company handles the sensitive data this campaign is about.",
   suppressed_or_prior_excluded: "Already excluded from this campaign.",
   merge_review_required: "Two records may be the same person and need a human look.",
   profile_not_found: "Their profile could not be found.",
@@ -105,9 +109,25 @@ const REASON_WORDING: Record<string, string> = {
   employee_count_outside_approximate_target: "The company is outside the size range this campaign targets.",
   employee_count_clearly_below_target: "The company is smaller than this campaign targets.",
   employee_count_clearly_above_target: "The company is larger than this campaign targets.",
+  employee_count_above_max: "The company is larger than this campaign targets.",
+  employee_count_below_min: "The company is smaller than this campaign targets.",
+  employee_count_range_straddles_max: "The company may be larger than this campaign targets.",
+  employee_count_range_straddles_min: "The company may be smaller than this campaign targets.",
+  employee_count_approximate: "The company's size is only an estimate.",
+  employee_count_incomplete_range: "The company's size is only partly reported.",
+  employee_count_invalid_range: "The company's size data contradicts itself.",
   revenue_insufficient_evidence: "No usable information about the company's revenue.",
   revenue_above_max: "The company's revenue is above what this campaign targets.",
   revenue_below_min: "The company's revenue is below what this campaign targets.",
+  revenue_clearly_above_target: "The company's revenue is well above what this campaign targets.",
+  revenue_clearly_below_target: "The company's revenue is well below what this campaign targets.",
+  revenue_outside_approximate_target: "The company's revenue is outside the range this campaign targets.",
+  revenue_range_straddles_max: "The company's revenue may be above what this campaign targets.",
+  revenue_range_straddles_min: "The company's revenue may be below what this campaign targets.",
+  revenue_approximate: "The company's revenue is only an estimate.",
+  revenue_incomplete_range: "The company's revenue is only partly reported.",
+  revenue_invalid_range: "The company's revenue data contradicts itself.",
+  no_qualification_result: "The fit check produced no result for them.",
 };
 
 /**
@@ -130,6 +150,11 @@ const PASSING_REASON_CODES = new Set([
   "dod_award_confirmed", "defense_relationship_confirmed",
   "employee_count_within_target", "revenue_within_target",
 ]);
+
+/** Plain wording for one reason code, for grouping unsure leads. */
+export function reasonWording(code: string): string {
+  return humanReason([code], "Another reason.");
+}
 
 function humanReason(codes: string[], fallback: string): string {
   // Codes that record a pass are never an explanation for a rejection.
@@ -177,6 +202,11 @@ function linkedInProfile(value: unknown): string | null {
  * what the qualifier actually decided rather than asserted: a row that was not shortlisted
  * never reaches these stages, and if one somehow did it would carry its real status.
  */
+function emailDomainOf(email: string | undefined): string {
+  const at = (email ?? "").lastIndexOf("@");
+  return at < 0 ? "" : (email as string).slice(at + 1);
+}
+
 function eligibilityColumns(row: CsvRow): CsvRow {
   const shortlisted = row.initial_qualification_status === "shortlisted";
   const status = shortlisted
@@ -333,6 +363,15 @@ export class BoundedSourcingLocalProcessors implements BoundedSourcingProcessors
     externalRunId: string;
     datasetId: string;
   }): Promise<SourcedCandidate[]> {
+    return this.adoptRows(await this.searchRows({
+      items: input.items, actorId: input.provider.actorId, runId: input.externalRunId, datasetId: input.datasetId,
+    }));
+  }
+
+  /** Normalized rows of a lead search's results, with the campaign's search mapping. */
+  async searchRows(input: {
+    items: Array<Record<string, unknown>>; actorId: string; runId: string; datasetId: string;
+  }): Promise<CsvRow[]> {
     if (input.items.length === 0) return [];
     const itemsPath = await this.path("source-items.json");
     const output = await this.path("source-normalized.csv");
@@ -341,17 +380,46 @@ export class BoundedSourcingLocalProcessors implements BoundedSourcingProcessors
       "--input", itemsPath,
       "--mapping", this.mappingPath("source_leads"),
       "--output", output,
-      "--actor-id", input.provider.actorId,
-      "--run-id", input.externalRunId,
+      "--actor-id", input.actorId,
+      "--run-id", input.runId,
       "--dataset-id", input.datasetId,
     ]);
-    const candidates = parseCsv(await readFile(output, "utf8"))
-      .filter((row) => (row.source_key ?? "").trim())
-      .map((row) => {
-        this.rows.set(row.source_key, row);
-        return candidateFromRow(row);
-      });
-    return candidates;
+    return parseCsv(await readFile(output, "utf8"));
+  }
+
+  /**
+   * Candidates from normalized rows this batch did not normalize itself: an unsure lead's
+   * saved row, read back from Convex when the client releases it.
+   */
+  adoptRows(rows: CsvRow[]): SourcedCandidate[] {
+    return rows.filter((row) => (row.source_key ?? "").trim()).map((row) => {
+      this.rows.set(row.source_key, row);
+      return candidateFromRow(row);
+    });
+  }
+
+  /**
+   * Rows from the client's own file, normalized with its saved column mapping.
+   *
+   * The same reviewed normalizer as a lead search, so a file and a search produce the same
+   * row shape and pass the same checks. The mapping names the file's columns.
+   */
+  async normalizeImport(input: {
+    items: Array<Record<string, unknown>>; label: string; mappingPath: string; fileSha256: string;
+  }): Promise<SourcedCandidate[]> {
+    if (input.items.length === 0) return [];
+    const itemsPath = await this.path("import-items.json");
+    const output = await this.path("import-normalized.csv");
+    await writeFile(itemsPath, `${JSON.stringify(input.items)}\n`, "utf8");
+    await this.python(this.root, "skills/apify-lead-sourcing/scripts/normalize_apify.py", [
+      "--input", itemsPath,
+      "--mapping", input.mappingPath,
+      "--output", output,
+      "--actor-id", `import:${input.label}`,
+      "--run-id", `import:${input.fileSha256.slice(0, 16)}`,
+      "--dataset-id", `import:${input.label}`,
+    ]);
+    return this.adoptRows(parseCsv(await readFile(output, "utf8")));
   }
 
   async qualify(candidates: SourcedCandidate[]): Promise<QualificationOutcome[]> {
@@ -367,6 +435,7 @@ export class BoundedSourcingLocalProcessors implements BoundedSourcingProcessors
       "--reject-output", await this.path("qualify-reject.csv"),
     ]);
     const qualified = new Map(parseCsv(await readFile(output, "utf8")).map((row) => [row.source_key, row]));
+    const rules = await loadUnsureLeadRules(resolve(this.root, this.campaignLeadPath(UNSURE_RULES_FILE)));
     return candidates.map((entry) => {
       const row = qualified.get(entry.sourceKey);
       if (!row) {
@@ -374,26 +443,48 @@ export class BoundedSourcingLocalProcessors implements BoundedSourcingProcessors
         return {
           sourceKey: entry.sourceKey, status: "insufficient_evidence" as const,
           reason: "No qualification result was produced for them.",
+          codes: ["no_qualification_result"],
         };
       }
       this.rows.set(entry.sourceKey, row);
-      const codes = reasonCodes(row.initial_qualification_reason_codes_json);
+      // The codes that decided the status. The full list also records passes, and a pass such
+      // as `cui_unknown` once stood in for a missing revenue reason.
+      const codes = row.initial_qualification_blocking_codes_json === undefined
+        ? reasonCodes(row.initial_qualification_reason_codes_json)
+        : reasonCodes(row.initial_qualification_blocking_codes_json);
       const shortlisted = row.initial_qualification_status === "shortlisted";
       // The campaign's reviewed vocabulary calls a pass "shortlisted"; the lead model
       // distinguishes a pass whose sensitive-data status is still unknown.
-      const status = shortlisted
+      const verdict = shortlisted
         ? (row.cui_status === "unknown" ? "qualified_cui_unknown" as const : "qualified" as const)
         : row.initial_qualification_status === "do_not_contact"
           ? "do_not_contact" as const
           : row.initial_qualification_status === "disqualified"
             ? "disqualified" as const
             : "insufficient_evidence" as const;
+      const reason = shortlisted
+        ? "Fits the campaign's criteria."
+        : humanReason(codes, "They were not a fit for this campaign.");
+      // An unsure lead follows the client's saved decision for its reasons, or stays held.
+      const decision = verdict === "insufficient_evidence" ? unsureVerdict(codes, rules) : null;
+      const status = decision === "include"
+        ? (row.cui_status === "unknown" ? "qualified_cui_unknown" as const : "qualified" as const)
+        : decision === "drop" ? "disqualified" as const : verdict;
+      if (decision === "include") {
+        // Later stages read the qualifier's verdict, so the client's decision becomes it; the
+        // original verdict stays on the row for the record.
+        this.rows.set(entry.sourceKey, {
+          ...row, initial_qualification_status: "shortlisted",
+          unsure_original_status: row.initial_qualification_status, likely_fit: "true",
+        });
+      }
       return {
         sourceKey: entry.sourceKey,
         status,
-        reason: shortlisted
-          ? "Fits the campaign's criteria."
-          : humanReason(codes, "They were not a fit for this campaign."),
+        reason: decision === "include" ? `Likely fit, as you chose: ${reason}`
+          : decision === "drop" ? `${reason} You chose to leave these out.` : reason,
+        ...(shortlisted ? {} : { codes }),
+        ...(decision === "include" ? { likelyFit: true } : {}),
         // A do-not-contact verdict from the reviewed qualification means the candidate was
         // already suppressed or previously excluded, which is policy provenance.
         ...(status === "do_not_contact" ? { suppressionSourceKey: entry.sourceKey } : {}),
@@ -442,6 +533,23 @@ export class BoundedSourcingLocalProcessors implements BoundedSourcingProcessors
       const confirmed = row.employment_validation_status === "confirmed"
         && row.validated_title_gate_status === "continue"
         && Boolean(domain);
+      // LinkedIn shows a current company with the source's company name, but the source gave
+      // no company LinkedIn link to prove it is that company, and LinkedIn gives no website
+      // that disagrees. The lead is kept with its job not confirmed, at the source's company.
+      const sourceDomain = (row.sourced_company_domain || emailDomainOf(row.sourced_email)).trim().toLowerCase();
+      if (!confirmed && codes.includes("company_identity_name_only") && !domain && sourceDomain
+        && (row.sourced_company_name ?? "").trim()
+        && !(row.sourced_company_linkedin_url ?? "").trim() && !(row.sourced_company_linkedin_uid ?? "").trim()) {
+        const outcome: EmploymentOutcome = {
+          sourceKey: entry.sourceKey, status: "not_checked",
+          reason: "Job not confirmed: LinkedIn shows a company with the same name, but the source had no company LinkedIn link to prove it is the same one.",
+          ...(row.sourced_job_title ? { currentJobTitle: row.sourced_job_title } : {}),
+          currentCompanyName: row.sourced_company_name, currentCompanyDomain: sourceDomain,
+          employmentEvidenceKey: `${input.externalRunId}:${row.harvest_profile_id || entry.linkedinUrl}`,
+        };
+        this.markJobNotChecked([outcome]);
+        return outcome;
+      }
       if (!confirmed) {
         const status = row.employment_validation_status === "mismatch"
           ? "mismatch" as const
@@ -465,6 +573,24 @@ export class BoundedSourcingLocalProcessors implements BoundedSourcingProcessors
         employmentEvidenceKey: `${input.externalRunId}:${row.harvest_profile_id || entry.linkedinUrl}`,
       };
     });
+  }
+
+  markJobNotChecked(outcomes: EmploymentOutcome[]): void {
+    for (const outcome of outcomes) {
+      const row = this.storedRow(outcome.sourceKey);
+      const domain = outcome.currentCompanyDomain ?? "";
+      // The same columns a job check writes, so the email check reads one shape. The company
+      // is the one the source named, and only its domain is approved for the email.
+      this.rows.set(outcome.sourceKey, {
+        ...row,
+        employment_validation_status: "not_checked",
+        current_company_requalification_required: "false",
+        validated_job_title: outcome.currentJobTitle ?? row.job_title ?? "",
+        validated_company_name: outcome.currentCompanyName ?? "",
+        validated_company_domain: domain,
+        approved_company_domains_json: JSON.stringify(domain ? [domain] : []),
+      });
+    }
   }
 
   async normalizeEnrichment(input: {
@@ -517,7 +643,11 @@ export class BoundedSourcingLocalProcessors implements BoundedSourcingProcessors
         reason = "Their current role or identity changed during the email lookup and needs review.";
       } else {
         const rawEmails = matches[0].emails;
-        if (!Array.isArray(rawEmails)) {
+        // Harvest writes `emails: null` when it found the person and no email (live run,
+        // 2026-10-26), which keeps the default "No work email was found" reason.
+        if (rawEmails === null) {
+          // Nothing to select.
+        } else if (!Array.isArray(rawEmails)) {
           reason = "The email lookup did not return a readable result.";
         } else {
           const acceptable = rawEmails.filter((value): value is Record<string, unknown> =>

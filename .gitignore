@@ -31,6 +31,4 @@ scripts/campaigns/*/leads/harvest-validated-candidates.csv
 scripts/campaigns/*/leads/harvest-review.csv
 __pycache__/
 *.pyc
-
-# Real-run test data holds lead names and emails; only the counted report is committed.
-dev/e2e-*/data/
+dev/

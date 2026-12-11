@@ -443,6 +443,13 @@ def main():
             elif len(strong_groups) > 1:
                 status, review = "unresolved", "required"
                 reasons.append("multiple_target_company_matches")
+            elif len(name_only_groups) == 1 and not source["id"] and not source["linkedin"]:
+                # The source named the company without its LinkedIn identity, so its name is
+                # all there is to compare, even beside other current roles. The pipeline keeps
+                # such a lead with its job not confirmed.
+                chosen = (*name_only_groups[0][0], "name_only")
+                status, review = "unresolved", "required"
+                reasons.append("company_identity_name_only")
             elif len(groups) > 1:
                 status, review = "unresolved", "required"
                 reasons.append("multiple_current_companies")

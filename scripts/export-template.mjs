@@ -6,7 +6,7 @@ const OUTPUT = resolve(ROOT, ".starter-export");
 
 const TOP_LEVEL_ALLOWLIST = new Set([
   ".dockerignore", ".env.example", ".gitattributes", ".gitignore", ".nvmrc", ".railway",
-  "AGENTS.md", "CLAUDE.md", "Dockerfile", "RAILWAY.md", "README.md",
+  "AGENTS.md", "CLAUDE.md", "Dockerfile", "RAILWAY.md", "README.md", "RENDER.md",
   "convex", "docs", "package-lock.json", "package.json", "pipeline", "scripts",
   "skills", "template.json", "tests", "vitest.config.mts",
 ]);

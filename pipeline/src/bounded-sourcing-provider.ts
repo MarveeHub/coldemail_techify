@@ -379,10 +379,13 @@ export async function executeBoundedApifyProvider(args: {
   }
   const items = await args.apify.readCompletedDataset(polled.datasetId, provider.maxRecordsPerCall);
   const billingDeadline = now() + BILLING_SETTLEMENT_SLICE_MS;
-  const expectedPrimaryEvents = providerBillablePrimaryEvents(provider.actorId, items);
+  // A refusal written into the dataset is never a billed row, so its run is settled once the
+  // start charge is in. Waiting for per-row charges here held a refused run "still running".
+  const errorDataset = isProviderErrorDataset(items);
+  const expectedPrimaryEvents = errorDataset ? 0 : providerBillablePrimaryEvents(provider.actorId, items);
   const settled = () => Boolean(polled.payPerEventBilling
     && (provider.actorId === "harvestapi/linkedin-profile-scraper" && args.stage === "email_enrichment"
-      ? polled.payPerEventBilling.harvestProfileEventCount >= items.length
+      ? polled.payPerEventBilling.harvestProfileEventCount >= (errorDataset ? 0 : items.length)
       : polled.payPerEventBilling.primaryEventCount >= expectedPrimaryEvents)
     && polled.payPerEventBilling.oneTimeEventsSettled
     && polled.payPerEventBilling.billedCostMicroUsd !== null
@@ -418,7 +421,7 @@ export async function executeBoundedApifyProvider(args: {
   const settledDatasetId = polled.datasetId;
   const settledCostMicroUsd = polled.actualCostMicroUsd;
   const actualCount = polled.actualCount ?? items.length;
-  if (isProviderErrorDataset(items)) {
+  if (errorDataset) {
     // The provider explained a refusal in its output. That is a provider failure with a known
     // cost, not a batch of leads, and nothing downstream should ever see it.
     const failed = await args.state.failProviderRequest({
@@ -432,6 +435,7 @@ export async function executeBoundedApifyProvider(args: {
       status: "failed", providerRunId: prepared.providerRunId,
       reason: failed.errorCode ?? "apify_provider_error_dataset",
       actualCostMicroUsd: failed.actualCostMicroUsd, actualCount: failed.actualCount,
+      diagnostic: providerErrorDiagnostic(items),
     };
   }
   if (polled.actualCount !== null
@@ -498,6 +502,17 @@ async function markForReview(
   } catch {
     // The persisted attempted state already prevents a blind retry if this cannot be stored.
   }
+}
+
+/** The provider's own refusal text, so the client is told why rather than only that it failed. */
+function providerErrorDiagnostic(items: Array<Record<string, unknown>>): ApifySafeDiagnostic {
+  const text = Object.entries(items[0] ?? {})
+    .find(([key, value]) => /^(error|errorMessage|error_message)$/i.test(key) && typeof value === "string");
+  return {
+    httpStatus: 200,
+    errorType: "provider_error_dataset",
+    message: typeof text?.[1] === "string" ? text[1].trim().slice(0, 300) : null,
+  };
 }
 
 /**

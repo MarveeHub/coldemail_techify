@@ -31,7 +31,7 @@ Coordinate the sibling skills in this repository. Read `references/phase-prompts
 6. Strategy: use `cold-email-strategy`; require `strategy.md`.
 7. Apify sourcing: use `apify-lead-sourcing`; for hybrid campaigns honor configured primary/fill ordering and require per-run inputs, candidate caps, USD charge caps, and approval.
 8. Qualification and employment: use `list-optimize` for inexpensive screening, multi-source deduplication, approved current-employment validation, current-company requalification, and candidate-email selection before final qualification or Convex writes.
-9. Apify email pipeline: use `apify-lead-sourcing` for capped fallback work-email enrichment only when sourcing plus employment validation provide no suitable work email; then use `email-verification` to independently verify every selected current-company work email. Require a defensible estimated bounce rate below 3%.
+9. Apify email pipeline: use `apify-lead-sourcing` for capped fallback work-email enrichment only when sourcing plus employment validation provide no suitable work email; then use `email-verification` to independently verify every selected current-company work email. Only `safe` results reach the campaign.
 10. Personalization: if selected, use `list-optimize` phases 6-7 on canonical-safe survivors.
 11. Copy: use `cold-email-copywriting`; require `copy/sequence.md`.
 12. Variants: use `cold-email-ab-testing`; require `ab-testing/variants.md` and `ab-testing/ab-schema.json`.

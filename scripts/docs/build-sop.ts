@@ -51,6 +51,8 @@ type Style = {
     };
     annotations: Array<{
       label: string;
+      /** Click order, shown as a numbered badge. Only set when a screenshot has more than one step. */
+      n?: number;
       x: number;
       y: number;
       width: number;
@@ -204,7 +206,7 @@ function renderBlocks(lines: Line[], style: Style, context: { step: number; part
       const annotations = screenshotStyle?.annotations ?? [];
       const crop = screenshotStyle?.crop;
       const marks = annotations.map((annotation) => (
-        `<span class="shot-mark" style="left:${annotation.x}%;top:${annotation.y}%;width:${annotation.width}%;height:${annotation.height}%"></span>`
+        `<span class="shot-mark"${annotation.n ? ` data-n="${annotation.n}"${badgeSide(annotation)}` : ""} style="left:${annotation.x}%;top:${annotation.y}%;width:${annotation.width}%;height:${annotation.height}%"></span>`
       )).join("");
       const frameStyle = crop
         ? ` style="aspect-ratio:${crop.width}/${crop.height};overflow:hidden"`
@@ -314,7 +316,9 @@ function renderBlocks(lines: Line[], style: Style, context: { step: number; part
         const tail = rest.join("\n").trim()
           ? renderBlocks(dedent(rest), style, context)
           : "";
-        return `<li>${inline(first)}${tail}</li>`;
+        // A checklist item draws its own box, so it gets no bullet beside it.
+        const check = first.startsWith("☐") ? ` class="check"` : "";
+        return `<li${check}>${inline(first)}${tail}</li>`;
       });
       const listTag = ordered ? "ol" : "ul";
       const startAttribute = ordered && startAt !== 1 ? ` start="${startAt}"` : "";
@@ -494,6 +498,13 @@ function assertNoOrphanStyleKeys(style: Style): void {
     + orphans.map((key) => `  - ${key}`).join("\n")
     + "\nUpdate the key to the new wording, or remove it.",
   );
+}
+
+/** Keep a click-order badge inside the picture when its box touches the left or top edge. */
+function badgeSide(annotation: { x: number; y: number }): string {
+  if (annotation.x < 4) return ' data-side="right"';
+  if (annotation.y < 5) return ' data-side="left"';
+  return "";
 }
 
 function partName(part: Part): { tab: string; printed: string } {

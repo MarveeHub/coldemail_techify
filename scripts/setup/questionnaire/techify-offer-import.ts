@@ -44,7 +44,7 @@ export type TechifyOfferReadResult =
   | { matched: true; candidates: TechifyOfferCandidate[]; warnings: string[] };
 
 export const TECHIFY_UNREADABLE_WARNING =
-  "This looks like a Techify Offer Creator export, but no company or offer details could be read "
+  "This looks like an Offer Creator export, but no company or offer details could be read "
   + "from it. The document is saved as context, and the questions will collect what is needed.";
 
 const REQUIRED_SECTIONS = ["company", "the offer"] as const;

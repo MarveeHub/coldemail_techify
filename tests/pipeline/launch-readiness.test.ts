@@ -37,7 +37,6 @@ function convexAllPass() {
       warmupReady: true,
       hasDeployableLeads: true,
       verificationFresh: true,
-      verificationBounceRateBelowThreePercent: true,
     },
     infrastructureOrder: {
       status: "completed", currentStep: null,
@@ -146,7 +145,7 @@ describe("combined launch readiness", () => {
     await approveCurrentCopy(config);
     for (const failing of [
       "infrastructureProvisioned", "mailboxesConnected", "warmupReady", "hasDeployableLeads",
-      "verificationFresh", "verificationBounceRateBelowThreePercent",
+      "verificationFresh",
       "infrastructureWithinBound", "statsConsistent",
     ]) {
       const readiness = convexAllPass();

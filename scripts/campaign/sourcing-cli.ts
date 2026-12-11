@@ -1,10 +1,15 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import {
+  approveLeadImport,
   executeBoundedSourcing,
   loadReviewedSourcing,
   presentSourcingLaunch,
+  profileLeadImport,
+  reviewHeldLeads,
 } from "../../dist/pipeline/bounded-sourcing-command.js";
+import { reasonWording } from "../../dist/pipeline/bounded-sourcing-processors.js";
+import { loadUnsureLeadRules, saveUnsureDecision, UNSURE_RULES_FILE } from "../../dist/pipeline/unsure-lead-rules.js";
 import {
   describeSegmentPlan,
   parseReviewedSourcingCriteria,
@@ -48,13 +53,43 @@ async function readStdin(): Promise<string> {
   return raw;
 }
 
-function campaignDirectory(): string {
-  const flag = process.argv.indexOf("--campaign");
-  const slug = flag >= 0 ? process.argv[flag + 1] : undefined;
+function campaignSlug(): string {
+  const slug = flagValue("--campaign");
   if (!slug || !/^[a-z0-9][a-z0-9-]*$/.test(slug)) {
     throw new Error("Pass --campaign <slug> naming the campaign directory.");
   }
-  return resolve(process.cwd(), "scripts", "campaigns", slug);
+  return slug;
+}
+
+function campaignDirectory(): string {
+  return resolve(process.cwd(), "scripts", "campaigns", campaignSlug());
+}
+
+async function stdinJson(): Promise<Record<string, unknown>> {
+  try { return JSON.parse(await readStdin()) as Record<string, unknown>; }
+  catch { throw new Error("This operation needs a JSON request on standard input."); }
+}
+
+/** Held leads grouped by reason, largest group first. */
+async function heldGroups(held: Array<{ codes: string[] }>): Promise<Array<{ wording: string; count: number }>> {
+  // A reason the client already decided is not asked again.
+  const rules = await loadUnsureLeadRules(resolve(campaignDirectory(), "leads", UNSURE_RULES_FILE));
+  const groups = new Map<string, number>();
+  for (const lead of held) {
+    for (const code of (lead.codes.length > 0 ? lead.codes : ["no_qualification_result"]).filter((entry) => !rules.rules[entry])) {
+      groups.set(code, (groups.get(code) ?? 0) + 1);
+    }
+  }
+  return [...groups.entries()].sort((a, b) => b[1] - a[1]).map(([code, total]) => ({ wording: reasonWording(code), count: total }));
+}
+
+function flagValue(name: string): string | undefined {
+  const flag = process.argv.indexOf(name);
+  return flag >= 0 ? process.argv[flag + 1] : undefined;
+}
+
+function count(value: number): string {
+  return value.toLocaleString("en-US");
 }
 
 function block(heading: string, lines: string[]): string {
@@ -207,20 +242,39 @@ async function main(): Promise<void> {
     // Each batch has its own durable identity. A later batch is a fresh piece of work inside the
     // same approved envelope, never a retry of an earlier one: a request that already resolved
     // keeps its own outcome, and nothing reopens it.
-    const batchFlag = process.argv.indexOf("--batch");
-    const batchRaw = batchFlag >= 0 ? process.argv[batchFlag + 1] : "1";
+    const batchRaw = flagValue("--batch") ?? "1";
+    const importFile = flagValue("--import");
+    // `held` releases unsure leads the client has decided on; `--import` checks the next
+    // batch of a file from another lead source. Neither searches for anyone.
+    const leads = batchRaw === "held" ? { kind: "held" as const }
+      : importFile ? { kind: "import" as const, file: importFile, label: flagValue("--source") ?? "" }
+        : undefined;
     // `next` asks the durable cursor, exactly as a scheduled firing does.
-    const batchNumber = batchRaw === "next" ? "next" as const : Number(batchRaw);
+    const batchNumber = batchRaw === "next" || leads ? "next" as const : Number(batchRaw);
     if (batchNumber !== "next" && (!Number.isSafeInteger(batchNumber) || batchNumber < 1)) {
-      throw new Error("Pass --batch <number> as a whole number of 1 or more, or --batch next.");
+      throw new Error("Pass --batch <number> as a whole number of 1 or more, --batch next, or --batch held.");
     }
-    const { launch, result } = await executeBoundedSourcing({
+    const execute = async (chosen: typeof leads) => await executeBoundedSourcing({
       campaign: slug,
       environment: process.env,
       batchNumber,
+      ...(chosen ? { leads: chosen } : {}),
       ...(operation === "source" ? { sourceCheckpointOnly: true } : {}),
       ...(operation === "verify" ? { verificationCheckpointOnly: true } : {}),
     });
+    let run: Awaited<ReturnType<typeof execute>>;
+    if (operation === "run" && batchRaw === "next" && !leads) {
+      // As a scheduled firing does: saved leads waiting for their checks go before a new search.
+      try {
+        run = await execute({ kind: "held" });
+      } catch (error) {
+        if ((error as { code?: string }).code !== "held_nothing_to_release") throw error;
+        run = await execute(undefined);
+      }
+    } else {
+      run = await execute(leads);
+    }
+    const { launch, result } = run;
     if (result.sourceReceipt) await recordSourceCheckpoint(directory, result.sourceReceipt);
     output = [
       block("LEAD SOURCING", presentSourcingLaunch(launch)),
@@ -232,15 +286,105 @@ async function main(): Promise<void> {
         usableLeads: result.counters.verifiedCount,
         safeCompanies: result.counters.safeCompanyCount,
         rejectedCount: result.counters.rejectedCount,
+        heldCount: result.counters.heldCount ?? 0,
+        heldGroups: await heldGroups(result.held ?? []),
+        jobNotChecked: result.counters.jobNotCheckedCount ?? 0,
+        waiting: result.counters.waitingCount ?? 0,
         approvedTotalUsd: launch.approvedTotalUsd,
         usedUsd: launch.usedUsd,
       })),
     ].join("\n");
+  } else if (operation === "profile") {
+    // Free and local: reads the file, matches its columns, and runs every free check.
+    const file = flagValue("--file") ?? "";
+    const label = flagValue("--source") ?? "";
+    if (!file) throw new Error("Pass --file <path> naming the lead file.");
+    const profile = await profileLeadImport({ campaign: campaignSlug(), file, label, environment: process.env });
+    const left = profile.fit;
+    output = block("YOUR LEAD FILE", [
+      `I read the file: ${count(profile.rows)} rows.`,
+      ...(profile.brokenRows > 0 ? [`${count(profile.brokenRows)} rows were broken (wrong number of cells), so I skipped them.`] : []),
+      `Matched: ${profile.matched.map((entry) => `${entry.field} (${count(entry.filled)})`).join(", ")}.`,
+      ...(profile.unmatched.length > 0 ? [`Not used: ${profile.unmatched.join(", ")}.`] : []),
+      ...(profile.noIdentity > 0 ? [`${count(profile.noIdentity)} rows have no LinkedIn link or email, so I skipped them.`] : []),
+      "",
+      "Free checks:",
+      `- ${count(profile.duplicates)} appear twice in the file.`,
+      `- ${count(profile.noUsableEmailOrLinkedin)} have no usable work email and no LinkedIn link to look one up.`,
+      `- ${count(profile.notFit)} don't fit your target.`,
+      `- ${count(profile.unsureCount)} are unsure. They are held for you to decide.`,
+      ...profile.unsure.map((group) => `    ${count(group.count)}: ${group.wording}`),
+      ...(profile.unsure.reduce((total, group) => total + group.count, 0) > profile.unsureCount
+        ? ["    A lead can be unsure for more than one reason, so it can be in more than one group."] : []),
+      "",
+      `${count(left)} leads fit.${profile.withoutLinkedin > 0 ? ` ${count(profile.withoutLinkedin)} of them have no LinkedIn link, so their job can't be confirmed; their email is still checked.` : ""}`,
+      "Leads already in your campaign are skipped during the run, at no cost.",
+      "",
+      ...(left === 0
+        ? [profile.unsureCount > 0
+          ? "Nothing to check yet, so nothing to pay for. Decide on the unsure groups first."
+          : "Nothing in this file fits, so there is nothing to pay for."]
+        : [
+          `Checking their jobs and emails costs about $${profile.cost.estimateUsd.toFixed(2)} (up to $${profile.cost.perPersonUsd.toFixed(3)} per lead).`,
+          profile.remainingUsd === null
+            ? "It never goes over your approved lead-search budget."
+            : `It never goes over what is left of your lead-search budget: $${profile.remainingUsd.toFixed(2)}.`,
+          ...(profile.approval
+            ? [`Already approved for this file: ${count(profile.approval.people)} leads, about $${profile.approval.estimate_usd.toFixed(2)}.`]
+            : ["Should I run it?"]),
+        ]),
+    ]);
+  } else if (operation === "approve-import") {
+    const request = await stdinJson();
+    const approval = await approveLeadImport({
+      campaign: campaignSlug(),
+      file: typeof request.file === "string" ? request.file : "",
+      label: typeof request.source === "string" ? request.source : "",
+      approvalStatement: typeof request.approvalStatement === "string" ? request.approvalStatement : "",
+    });
+    output = block("LEAD FILE APPROVED", [
+      `Approved: checking ${count(approval.people)} leads, about $${approval.estimate_usd.toFixed(2)}.`,
+      "It never goes over your approved lead-search budget.",
+      "Nothing is uploaded and no email is sent.",
+    ]);
+  } else if (operation === "unsure") {
+    const review = await reviewHeldLeads({ campaign: campaignSlug(), environment: process.env });
+    const undecided = review.groups;
+    output = block("UNSURE LEADS", [
+      review.held === 0 ? "No leads are held for your decision."
+        : `${count(review.held)} leads are held because one fact is missing or slightly outside your target.`,
+      ...(undecided.reduce((total, group) => total + group.count, 0) > review.held - review.readyToInclude - review.readyToDrop
+        ? ["A lead can be unsure for more than one reason, so it can be in more than one group."] : []),
+      ...(review.partial > 0
+        ? [`${count(review.partial)} of them were found before this version. Their full search results have expired, so some company facts, such as the country, are no longer known.`]
+        : []),
+      ...undecided.flatMap((group) => [
+        `- ${count(group.count)}: ${group.wording}`,
+        ...(group.examples.length > 0 ? [`    For example: ${group.examples.join("; ")}`] : []),
+      ]),
+      ...(undecided.length > 0 ? ["", "Include or leave out each group? Your choice applies to later leads too."] : []),
+      ...(review.readyToInclude + review.readyToDrop > 0
+        ? ["", `Already decided: ${count(review.readyToInclude)} will go ahead and ${count(review.readyToDrop)} will be left out at the next run.`]
+        : []),
+    ]) + (undecided.length > 0 ? `\n${block("FOR YOUR CODING AGENT", undecided.map((group) => `${group.code}: ${group.wording}`))}` : "");
+  } else if (operation === "decide") {
+    const request = await stdinJson();
+    const code = typeof request.code === "string" ? request.code : "";
+    const decision = request.decision === "include" || request.decision === "drop" ? request.decision : null;
+    if (!decision) throw new Error("Set decision to include or drop. Nothing was saved.");
+    const statement = typeof request.approvalStatement === "string" ? request.approvalStatement : "";
+    await saveUnsureDecision(resolve(directory, "leads", UNSURE_RULES_FILE), {
+      code, decision, statement, decidedAt: new Date(),
+    });
+    output = block("DECISION SAVED", [
+      `${decision === "include" ? "Included" : "Left out"}: ${reasonWording(code)}`,
+      "This applies to these leads now and to later leads with the same reason.",
+      decision === "include"
+        ? "Their jobs and emails are checked at the next run, within your approved budget."
+        : "They will not be checked or contacted.",
+    ]);
   } else if (operation === "approve") {
-    const raw = await readStdin();
-    let request: Record<string, unknown>;
-    try { request = JSON.parse(raw) as Record<string, unknown>; }
-    catch { throw new Error("This operation needs a JSON request on standard input."); }
+    const request = await stdinJson();
     const statement = typeof request.approvalStatement === "string" ? request.approvalStatement : "";
     if (!statement.trim()) {
       throw new Error("Record the client's own approval wording in approvalStatement. Nothing was saved.");
@@ -268,7 +412,7 @@ async function main(): Promise<void> {
       "Each of those is a separate decision you make later.",
     ]);
   } else {
-    throw new Error("Use one lead search operation: show, check, status, approve, source, verify, run, or digest.");
+    throw new Error("Use one lead search operation: show, check, status, approve, source, verify, run, profile, approve-import, unsure, decide, or digest.");
   }
 
   process.stdout.write(`${output}\n`);
@@ -283,13 +427,12 @@ async function main(): Promise<void> {
  */
 function clientSafeMessage(error: unknown): string {
   const code = (error as { code?: unknown })?.code;
-  if (typeof code === "string" && code) return explainSourcingEnvelopeError(code);
   const message = error instanceof Error ? error.message.trim() : "";
   const leaks = /[/\\]|\.json|\.ts\b|\b[0-9a-f]{16,}\b|_[a-z]+_|\bconvex\b|\bapify\b|actor|build_id|schema/i;
-  if (!message || leaks.test(message)) {
-    return "The lead search could not continue. Techify support needs to look at it.";
-  }
-  return message;
+  const safe = message && !leaks.test(message) ? message : undefined;
+  // A refusal the wording table does not list keeps its own client wording.
+  if (typeof code === "string" && code) return explainSourcingEnvelopeError(code, safe);
+  return safe ?? "The lead search could not continue. Your coding agent can find out why.";
 }
 
 void main().catch((error) => {

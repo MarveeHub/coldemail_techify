@@ -42,7 +42,6 @@ export type CampaignReadinessGates = {
   warmupReady: boolean;
   hasDeployableLeads: boolean;
   verificationFresh: boolean;
-  verificationBounceRateBelowThreePercent: boolean;
 };
 
 /** What the provisioning order currently says, kept so a refusal can name the real reason. */
@@ -81,7 +80,6 @@ export type CampaignReadinessFacts = {
   verification: {
     oldestDeployableVerifiedAt: number | null;
     expiresAt: number | null;
-    bounceRateEstimate: number | null;
     completedAt: number | null;
   };
 };
@@ -90,7 +88,7 @@ export type CampaignReadinessFacts = {
  * Read every fact the gates depend on, and decide each gate.
  *
  * Every gate fails closed: an absent domain list, an absent mailbox list, a missing stats
- * row or an unreported bounce rate are all "not ready", never "no reason to say no".
+ * row or no fresh verification are all "not ready", never "no reason to say no".
  */
 export async function readCampaignReadiness(
   ctx: QueryCtx,
@@ -180,8 +178,6 @@ export async function readCampaignReadiness(
           && (row.warmupScore ?? 0) > WARMUP_MINIMUM_SCORE),
       hasDeployableLeads: freshDeployable !== null,
       verificationFresh: freshDeployable !== null,
-      verificationBounceRateBelowThreePercent: latestVerificationRun?.bounceRateEstimate !== undefined
-        && latestVerificationRun.bounceRateEstimate < 0.03,
     },
     infrastructureSource: source,
     // An order says nothing about the client's own inboxes, even one left from an earlier setup.
@@ -202,7 +198,6 @@ export async function readCampaignReadiness(
     verification: {
       oldestDeployableVerifiedAt: freshDeployable?.verifiedAt ?? null,
       expiresAt: freshDeployable?.verificationExpiresAt ?? null,
-      bounceRateEstimate: latestVerificationRun?.bounceRateEstimate ?? null,
       completedAt: latestVerificationRun?.completedAt ?? null,
     },
   };

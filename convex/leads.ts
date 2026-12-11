@@ -27,8 +27,18 @@ import {
  * One sourced candidate as it arrives from a provider. Exported so the service-token
  * sourcing bridge accepts exactly this shape and nothing wider.
  */
+/** "https://www.linkedin.com/in/Jane-Doe/" -> "linkedin.com/in/jane-doe": one key per person across sources. */
+export function linkedinProfileKey(value: string | undefined): string | undefined {
+  const match = value === undefined ? null : /linkedin\.com\/in\/([^/?#\s]+)/i.exec(value);
+  if (!match) return undefined;
+  let slug = match[1];
+  try { slug = decodeURIComponent(slug); } catch { /* keep the raw slug */ }
+  return `linkedin.com/in/${slug.toLowerCase()}`;
+}
+
 export const candidateInput = v.object({
   sourceKey: v.string(), sourceId: v.string(), apifyRunId: v.string(), apifyDatasetId: v.string(),
+  sourceRowJson: v.optional(v.string()),
   email: v.optional(v.string()), firstName: v.optional(v.string()), firstNameTrusted: v.optional(v.boolean()),
   lastName: v.optional(v.string()),
   jobTitle: v.optional(v.string()), companyName: v.optional(v.string()), companyDomain: v.optional(v.string()),
@@ -222,6 +232,8 @@ export const importCandidates = internalMutation({
         companyName: optionalText(item.companyName, "companyName", 300),
         companyDomain: optionalText(item.companyDomain, "companyDomain", 253)?.toLowerCase(),
         linkedinUrl: optionalText(item.linkedinUrl, "linkedinUrl", 2048),
+        normalizedLinkedin: linkedinProfileKey(item.linkedinUrl),
+        sourceRowJson: optionalText(item.sourceRowJson, "sourceRowJson", 30000),
         city: optionalText(item.city, "city", 200), region: optionalText(item.region, "region", 200),
         country: optionalText(item.country, "country", 100),
         companyEmployeeCountRaw: optionalText(item.companyEmployeeCountRaw, "companyEmployeeCountRaw", 200),
@@ -258,7 +270,7 @@ export const importCandidates = internalMutation({
         await ctx.db.insert("leadCandidates", {
           ...refreshed,
           campaignId: args.campaignId,
-          source: "apify",
+          source: sourceKey.startsWith("import:") ? "import" as const : "apify" as const,
           sourceKey,
           sourceId,
           apifyRunId,
@@ -289,6 +301,7 @@ export const applyQualification = internalMutation({
     updates: v.array(v.object({
       candidateId: v.id("leadCandidates"), status: qualificationStatus,
       reason: v.optional(v.string()), normalizedCompanyName: v.optional(v.string()),
+      codes: v.optional(v.array(v.string())),
       suppression: v.optional(v.object({
         reason: v.union(v.literal("manual"), v.literal("legal"), v.literal("policy")),
         sourceKey: v.string(), createdAt: v.number(),
@@ -320,6 +333,7 @@ export const applyQualification = internalMutation({
       const patch = withoutUndefined({
         qualificationStatus: update.status,
         qualificationReason: optionalText(update.reason, "qualification reason", 1000),
+        qualificationCodes: update.codes?.slice(0, 20).map((code) => normalizedText(code, "qualification code", 100)),
         normalizedCompanyName: optionalText(update.normalizedCompanyName, "normalizedCompanyName", 300),
         suppressions,
         suppressed: suppressions.length > 0,
@@ -458,8 +472,15 @@ export const applyValidationBatch = internalMutation({
       const currentCompanyName = optionalText(row.currentCompanyName, "currentCompanyName", 300);
       const currentCompanyLinkedinUrl = optionalText(row.currentCompanyLinkedinUrl, "currentCompanyLinkedinUrl", 2048);
       const employmentEvidenceKey = optionalText(row.employmentEvidenceKey, "employmentEvidenceKey", 300);
-      if (row.employmentStatus === "confirmed" && (!currentCompanyName || !currentCompanyDomain || !employmentEvidenceKey)) {
+      if ((row.employmentStatus === "confirmed" || row.employmentStatus === "not_checked")
+        && (!currentCompanyName || !currentCompanyDomain || !employmentEvidenceKey)) {
         throw new Error("confirmed employment requires current-company identity and evidence");
+      }
+      // Not confirmed means the job check could not tell: either there was no LinkedIn link to
+      // check, or the check found the company only by name. A linked candidate needs the check.
+      if (row.employmentStatus === "not_checked" && (row.currentCompanyRequalificationRequired
+        || (candidate.normalizedLinkedin && (employmentEvidenceKey ?? "").startsWith("source:")))) {
+        throw new Error("a candidate with a LinkedIn profile needs a job check");
       }
       const routingReasonCode = row.reasonCode === undefined ? undefined : normalizedText(row.reasonCode, "routingReasonCode", 100);
       await ctx.db.patch(candidate._id, {

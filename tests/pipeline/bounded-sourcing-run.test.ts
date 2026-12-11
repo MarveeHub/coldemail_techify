@@ -983,7 +983,10 @@ describe("duplicates and rejection reasons", () => {
     expect(result.status).toBe("complete");
     expect(result.rejections).toEqual([
       { sourceKey: "source-2", reason: "Not a manufacturer." },
-      { sourceKey: "source-3", reason: "Not enough evidence of defense work." },
+    ]);
+    // An unsure lead is not rejected: it is held for the client's decision.
+    expect(result.held).toEqual([
+      { sourceKey: "source-3", reason: "Not enough evidence of defense work.", codes: [] },
     ]);
     // Every candidate's outcome is stored, rejections included, with its reason.
     expect(persistence.qualifications).toHaveLength(3);

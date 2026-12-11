@@ -45,8 +45,8 @@ Include environment in the manifest and deterministic request ID. Staging work i
 
 Same-email rows may share one verification result only when existing canonical identity evidence and conflict fields establish they are the same person. Unresolved identity, merge review, or person-name/person-identity conflict blocks reuse. Malformed provenance blocks execution without replacing audit history. A request already attempted, failed, complete, or review-required must be recovered from its stored provider-run identity or stopped for review; never submit it again blindly.
 
-Never retry automatically. Convex `providerRuns` is the sole durable request ledger; uncertain work becomes `needs_review` until its Actor run, dataset, and cost are reconciled by the operator.
+Never retry automatically. Convex `providerRuns` is the sole durable request ledger; uncertain work becomes `needs_review` until you reconcile its Actor run, dataset, and cost.
 
-Keep raw responses and real verified artifacts local and out of Git. Re-verify before activation when verification is older than 30 days. A below-3% bounce gate remains pending unless a defensible provider-supported estimate is available.
+Keep raw responses and real verified artifacts local and out of Git. Re-verify before activation when verification is older than 30 days.
 
 After separate Convex write approval, associate the artifact with a completed same-campaign Apify provider run whose operation is `email_verification`, then ingest through `verifications.ingestBatch`. Verification must never modify ICP, qualification, defense evidence, CUI status, or suppression.

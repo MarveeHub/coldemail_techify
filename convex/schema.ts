@@ -24,6 +24,7 @@ import {
   sourcingBatchStatus,
   suppressionEntry,
   verificationStatus,
+  candidateSource,
 } from "./model";
 
 export default defineSchema({
@@ -105,6 +106,17 @@ export default defineSchema({
     safeCompanyCount: v.optional(v.number()),
     rejectedCount: v.optional(v.number()),
     persistedCount: v.optional(v.number()),
+    /**
+     * The exact leads a batch works on when they were not found by a search: rows of the
+     * client's file, or released unsure leads. Kept so a resumed batch has the same leads.
+     */
+    providedSourceKeys: v.optional(v.array(v.string())),
+    /** Unsure leads held for the client's decision. */
+    heldCount: v.optional(v.number()),
+    /** Leads kept with their job not confirmed. */
+    jobNotCheckedCount: v.optional(v.number()),
+    /** Fit leads this batch had no room to check; the next run checks them first. */
+    waitingCount: v.optional(v.number()),
     stoppedReason: v.optional(v.string()),
     createdAt: v.number(), updatedAt: v.number(), completedAt: v.optional(v.number()),
   })
@@ -164,6 +176,7 @@ export default defineSchema({
     providerStatusRaw: v.optional(v.string()), recordCap: v.number(), costCapMicroUsd: v.number(),
     requestedCount: v.number(), estimatedCostMicroUsd: v.number(), actualCount: v.optional(v.number()),
     candidateSourceKeys: v.optional(v.array(v.string())),
+    // bounceRateEstimate is no longer read or written. It stays so a deploy accepts rows that already hold it.
     actualCostMicroUsd: v.optional(v.number()), bounceRateEstimate: v.optional(v.number()),
     capBreached: v.boolean(), errorCode: v.optional(v.string()),
     providerDiagnosticJson: v.optional(v.string()), preparedAt: v.number(),
@@ -183,13 +196,14 @@ export default defineSchema({
     .index("by_campaign_provider_operation_status_completed_at", ["campaignId", "provider", "operation", "status", "completedAt"]),
 
   leadCandidates: defineTable({
-    campaignId: v.id("campaigns"), source: v.literal("apify"), sourceKey: v.string(), sourceId: v.string(),
+    campaignId: v.id("campaigns"), source: candidateSource, sourceKey: v.string(), sourceId: v.string(),
+    // The source receipt: an Apify run and dataset, or `import:` identifiers for an imported file.
     apifyRunId: v.string(), apifyDatasetId: v.string(), email: v.optional(v.string()),
     normalizedEmail: v.optional(v.string()), firstName: v.optional(v.string()), firstNameTrusted: v.optional(v.boolean()),
     lastName: v.optional(v.string()),
     jobTitle: v.optional(v.string()), companyName: v.optional(v.string()),
     normalizedCompanyName: v.optional(v.string()), companyDomain: v.optional(v.string()),
-    linkedinUrl: v.optional(v.string()), city: v.optional(v.string()), region: v.optional(v.string()),
+    linkedinUrl: v.optional(v.string()), normalizedLinkedin: v.optional(v.string()), city: v.optional(v.string()), region: v.optional(v.string()),
     country: v.optional(v.string()), companyEmployeeCountRaw: v.optional(v.string()),
     companyEmployeeCountMin: v.optional(v.number()), companyEmployeeCountMax: v.optional(v.number()),
     companyRevenueRaw: v.optional(v.string()), companyRevenueUsdMin: v.optional(v.number()),
@@ -197,7 +211,9 @@ export default defineSchema({
     defenseExposureEvidence: v.optional(v.string()), defenseExposureSourceUrl: v.optional(v.string()),
     cuiStatus: v.optional(cuiStatus), cuiEvidence: v.optional(v.string()), cuiSourceUrl: v.optional(v.string()),
     intentSignals: v.optional(v.string()), evidenceObservedAt: v.optional(v.number()),
-    qualificationStatus, qualificationReason: v.optional(v.string()), suppressed: v.boolean(),
+    qualificationStatus, qualificationReason: v.optional(v.string()),
+    // The qualifier's blocking codes. Unsure leads are grouped by them for the client's decision.
+    qualificationCodes: v.optional(v.array(v.string())), suppressed: v.boolean(),
     employmentValidationStatus: v.optional(employmentValidationStatus), employmentValidatedAt: v.optional(v.number()),
     currentJobTitle: v.optional(v.string()), currentCompanyName: v.optional(v.string()),
     currentCompanyDomain: v.optional(v.string()), currentCompanyLinkedinUrl: v.optional(v.string()),
@@ -205,8 +221,13 @@ export default defineSchema({
     currentCompanyRequalificationRequired: v.optional(v.boolean()),
     approvedCompanyDomains: v.optional(v.array(approvedCompanyDomain)),
     routingState: v.optional(routingState), routingReasonCode: v.optional(v.string()),
+    // The normalized source row, so an unsure lead can be released later without a new search.
+    sourceRowJson: v.optional(v.string()),
     suppressions: v.array(suppressionEntry), sourceArtifactRef: v.optional(v.string()), importedAt: v.number(), sourceUpdatedAt: v.number(),
-  }).index("by_campaign_source_key", ["campaignId", "sourceKey"]),
+  }).index("by_campaign_source_key", ["campaignId", "sourceKey"])
+    .index("by_campaign_linkedin", ["campaignId", "normalizedLinkedin"])
+    .index("by_campaign_normalized_email", ["campaignId", "normalizedEmail"])
+    .index("by_campaign_qualification", ["campaignId", "qualificationStatus"]),
 
   leads: defineTable({
     campaignId: v.id("campaigns"), normalizedEmail: v.string(), firstName: v.optional(v.string()),
@@ -260,7 +281,7 @@ export default defineSchema({
 
   leadProvenance: defineTable({
     campaignId: v.id("campaigns"), leadId: v.id("leads"), candidateId: v.id("leadCandidates"),
-    source: v.literal("apify"), sourceId: v.string(), createdAt: v.number(),
+    source: candidateSource, sourceId: v.string(), createdAt: v.number(),
   })
     .index("by_lead_candidate", ["leadId", "candidateId"])
     .index("by_candidate", ["candidateId"]),

@@ -1,6 +1,6 @@
 ---
 name: email-verification
-description: Independently verify qualified work-email addresses through a reviewed Apify Actor, producing a safe lead artifact, provider-neutral Convex updates, and a conservative bounce gate. Use after sourcing, employment validation, and qualification or whenever verification is older than 30 days.
+description: Independently verify qualified work-email addresses through a reviewed Apify Actor, producing a safe lead artifact and provider-neutral Convex updates. Use after sourcing, employment validation, and qualification or whenever verification is older than 30 days.
 ---
 
 # Independent Work-Email Verification
@@ -15,6 +15,6 @@ Preserve qualification, suppression, defense-exposure evidence, CUI uncertainty,
 
 Never expose credentials or retry paid work blindly. Record deterministic environment-scoped provider request IDs before execution. Treat timeouts, connection loss, incomplete datasets, and uncertain run/cost state as billing-ambiguous; preserve the stored request/run identity and stop for review before any retry.
 
-Classify results as `safe`, `risky`, `invalid`, or `unknown` using the contract precedence. Only `safe` may continue; catch-all, role-account, risky, unknown, disposable, invalid, malformed, and contradictory results are non-deployable. Do not claim a bounce estimate below 3% without a defensible provider-supported basis.
+Classify results as `safe`, `risky`, `invalid`, or `unknown` using the contract precedence. Only `safe` may continue; catch-all, role-account, risky, unknown, disposable, invalid, malformed, and contradictory results are non-deployable. This is the bounce protection: only a `safe` result no older than 30 days lets a lead reach Instantly.
 
 Write the verified artifact and counts, then—only after separate approval—use `lead-tracking-db` to upsert canonical leads, provenance, verification rows, and provider-run completion. Never mark live verification complete until capped empirical validation, provider writes, and counts are confirmed.

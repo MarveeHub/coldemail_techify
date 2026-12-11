@@ -9,7 +9,7 @@ Read `references/deployment-contract.md`. Provider-side render checking is manua
 
 Enforce all gates:
 
-1. Estimated bounce rate is below 3% and independent verification is no older than 30 days.
+1. Every lead has a `safe` result from independent verification no older than 30 days. The upload checks this again for each lead, and the campaign keeps Instantly's bounce protection on.
 2. Every mailbox satisfies the campaign's reviewed warmup duration and health policy; no provider score alone implies launch readiness.
 3. SPF, DKIM, and DMARC are confirmed.
 4. Open tracking is disabled.

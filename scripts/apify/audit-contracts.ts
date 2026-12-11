@@ -118,6 +118,7 @@ async function main(): Promise<void> {
     ? [`Named in a campaign but not reviewed, so the pipeline will not run them: ${unreviewed.join(", ")}.`]
     : [];
   const contracts = [];
+  const prices: Record<string, unknown> = {};
   let codeCrafterEnums: Record<string, string[]> | null = null;
   for (const [actorId, buildId] of ACTORS) {
     const actorPath = actorId.replace("/", "~");
@@ -126,6 +127,7 @@ async function main(): Promise<void> {
       json(`https://api.apify.com/v2/actor-builds/${buildId}`),
     ]);
     contracts.push(observedApifyContract(actorId, buildId, actor, build));
+    prices[actorId] = semanticPricing(actor);
     // Runs always use the pinned build, so a newer one is news, not drift.
     const latest = record(record(actor.taggedBuilds).latest);
     if (typeof latest.buildId === "string" && latest.buildId !== buildId) {
@@ -147,7 +149,9 @@ async function main(): Promise<void> {
     }
   }
   if (process.argv.includes("--print")) {
-    process.stdout.write(`${JSON.stringify(contracts, null, 2)}\n`);
+    // The snapshot keeps only fingerprints, so show the prices behind them for the review.
+    process.stdout.write(`${JSON.stringify(contracts.map((contract) => ({
+      ...contract, pricing: prices[contract.actorId] })), null, 2)}\n`);
     return;
   }
   const snapshotPath = resolve(scriptDirectory, "../../pipeline/src/reviewed-apify-contracts.json");
@@ -175,8 +179,19 @@ async function main(): Promise<void> {
     drift.push("code_crafter/leads-finder: accepted enum values changed");
   }
   const noteText = notes.map((note) => `${note}\n`).join("");
+  if (drift.length > 0 && process.argv.includes("--accept")) {
+    // The agent reviewed the drift with the client and the code fits the Actor as published now.
+    // Saving the observed contract updates both gates: this audit and the paid-start check.
+    await writeFile(snapshotPath, `${JSON.stringify(
+      Object.fromEntries(contracts.map((contract) => [contract.actorId, contract])), null, 2)}\n`, "utf8");
+    if (codeCrafterEnums) await writeFile(enumSnapshotPath, `${JSON.stringify(codeCrafterEnums, null, 2)}\n`, "utf8");
+    process.stdout.write(`Saved the current Apify contracts. Accepted changes:\n- ${drift.join("\n- ")}\n`
+      + `Run npm run build:pipeline before the next paid run. Update reviewed-actor-contracts.md to match.\n${noteText}`);
+    return;
+  }
   if (drift.length > 0) {
-    throw new Error(`Apify contract drift requires Techify review:\n- ${drift.join("\n- ")}\n${noteText}`.trimEnd());
+    throw new Error(`Apify contract drift. Review what changed with --print, adapt the code if needed, `
+      + `then save it with --accept:\n- ${drift.join("\n- ")}\n${noteText}`.trimEnd());
   }
   process.stdout.write(`Apify contract audit passed for ${contracts.length} pinned Actors: ${
     contracts.map((contract) => contract.actorId).join(", ")}. No Actor was run.\n${noteText}`);

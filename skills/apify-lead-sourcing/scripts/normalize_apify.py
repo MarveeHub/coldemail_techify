@@ -221,9 +221,11 @@ def main():
             rejected += 1
             continue
         seen.add(source_id)
+        # A client's own file is named `import:<label>`; its people keep that as their source.
+        imported = args.actor_id.startswith("import:")
         row.update({
-            "source": "apify",
-            "source_key": f"apify:{args.actor_id}:{source_id}",
+            "source": "import" if imported else "apify",
+            "source_key": f"{args.actor_id}:{source_id}" if imported else f"apify:{args.actor_id}:{source_id}",
             "apify_actor_id": args.actor_id,
             "apify_run_id": args.run_id,
             "apify_dataset_id": args.dataset_id,

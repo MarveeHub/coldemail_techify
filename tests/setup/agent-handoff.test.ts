@@ -60,18 +60,19 @@ describe("vendor-neutral AI-agent handoff", () => {
     expect(agents).toContain("It must return `tools_ready`");
     expect(agents).toContain("prepareCommand");
     expect(agents).toContain("validationCommand");
-    expect(agents.indexOf("connect Railway before starting Convex"))
+    expect(agents.indexOf("run `npm run render -- check` yourself"))
       .toBeLessThan(agents.indexOf("the bridge returns `database_required`"));
+    expect(agents).toContain("The Render cron job is created later, in the campaign build");
     expect(agents).toContain("Do not create a service, apply infrastructure, deploy, or add variables during Part 3");
     expect(agents).toContain("Do not submit help or control text as an answer");
     expect(agents).toContain("do not begin downstream campaign work");
     expect(agents).toContain("Setup guidance mode");
     expect(agents).toContain("Correct a local environment, path, shell, package-manager, permission, or compatibility issue");
-    expect(agents).toContain("Make a small repository compatibility correction only when the cause is verified");
+    expect(agents).toContain("Fix the repository itself when the cause is in the code");
     expect(agents).toContain("do not ask a business question in Part 3");
-    expect(agents).toContain("Stop and involve Techify only when a fix would change campaign behavior");
+    expect(agents).toContain("When a fix would change how the campaign behaves");
     expect(agents).toContain("Do not ask the user to choose a developer or debugging mode");
-    expect(agents).toContain("Never bypass validation, invent progress");
+    expect(agents).toContain("Do not invent progress, expose a secret");
     // Copy approval is its own gate: shown to the client, recorded, and required before readiness.
     expect(agents).toContain("Email copy is approved by the user");
     expect(agents).toContain("an earlier approval never covers changed copy");
@@ -106,7 +107,6 @@ describe("vendor-neutral AI-agent handoff", () => {
     expect(agents).toContain("The campaign conversation below may create or edit intended campaign artifacts");
     expect(agents).toContain("Tell the user that `.env` is ready in the editor");
     expect(agents).toContain("Do not open or read `.env` after the user enters the values");
-    expect(agents).toContain("Read source only when diagnosing a verified technical failure");
     expect(agents).toContain("user answer → one answer command → engine response → next question");
     expect(agents).toContain("Do not read raw status text, JSON, or a canned welcome message to the user");
     expect(agents).toContain("Read the current prompt descriptor's `constraints`");
@@ -122,14 +122,14 @@ describe("vendor-neutral AI-agent handoff", () => {
     expect(agents).toContain("If the one-shot command fails unexpectedly");
     expect(agents).toContain("use the setup recovery order");
     expect(agents).toContain("invite them to drag it into the chat");
-    expect(agents).toContain("Techify-generated offer document");
+    expect(agents).toContain("an offer document from the Offer Creator");
     expect(agents).toContain("Never require a command or fixed reply");
     expect(agents).toContain("manual path entry is a fallback only");
     expect(agents).not.toContain("send me its local path");
     expect(agents).toContain("A document may be attached at any point before the summary");
     expect(agents).toContain("attaching one never discards accepted answers");
     expect(agents).toContain("Never read the document yourself and hand-write answers from it");
-    expect(agents).toContain("It does not upload the file to Techify, Instantly, Apify, Inbox Insiders, Railway, or Convex");
+    expect(agents).toContain("It does not upload the file to Instantly, Apify, Inbox Insiders, Render, Railway, or Convex");
     expect(agents).toContain("The coding assistant may send relevant text to the AI service");
     expect(agents).toContain("Do not claim that the file never leaves the computer");
     expect(agents).toContain("A `conflict` response means an imported document disagrees");
@@ -146,7 +146,7 @@ describe("vendor-neutral AI-agent handoff", () => {
     expect(agents).toContain("`claims.pending` is not ready");
     expect(agents).toContain("`claims.prohibited` must never be used");
     expect(readme).toContain("illustrated client setup guide");
-    expect(sop).toContain("## Step 44. Authorize Convex");
+    expect(sop).toContain("## Step 50. Authorize Convex");
     expect(sop).toContain("# PART 4 — Build your campaign");
     expect(sop).toContain("I want to build my campaign.");
     expect(sop).not.toContain("Build my campaign from this setup");
@@ -158,7 +158,7 @@ describe("vendor-neutral AI-agent handoff", () => {
     }
     // The README may name an assistant as an example; it must never mandate one.
     expect(sop).toContain(
-      "Choose **Antigravity IDE** or **VS Code**. Then click the **Coding IDE** tab above.",
+      "Choose **Antigravity IDE** or **VS Code**. Then click the **Coding IDE** tab at the top of this guide.",
     );
     expect(sop).toContain("Both IDEs follow the same setup. Choose either one.");
     for (const clientFile of [agents, readme]) {
@@ -173,7 +173,7 @@ describe("vendor-neutral AI-agent handoff", () => {
     expect(agents).toContain("lead the user through the complete safe campaign build");
     expect(agents).toContain("continue to the next runnable safe stage");
     expect(agents).toContain("without making the user invent a technical prompt");
-    expect(agents).toContain("Railway preparation using `RAILWAY.md`");
+    expect(agents).toContain("background job setup using `RENDER.md`");
     expect(agents).toContain("Otherwise, continue the safe build loop automatically");
     expect(agents).toContain("When the user asks for a launch-readiness review");
     expect(agents).toContain("request for a launch-readiness review");
@@ -183,7 +183,7 @@ describe("vendor-neutral AI-agent handoff", () => {
     expect(agents).toContain("does not authorize that call");
     expect(agents).toContain("does not authorize lead upload, activation, or sending");
     const sop = await readFile(resolve("docs/client-setup.md"), "utf8");
-    expect(sop).toContain("background sourcing switched off");
+    expect(sop).toContain("Both switches start off");
     expect(sop).not.toContain("| Variable | Initial value or source |");
     expect(sop).toContain("Yes, let's build it.");
     expect(sop).not.toContain("Build my campaign from this setup");

@@ -7,7 +7,8 @@ const { environmentMatchesDeployment } = createRequire(import.meta.url)(
   "../../dist/pipeline/config.js",
 ) as typeof import("../../pipeline/src/config.ts");
 
-export const RAILWAY_SCHEDULED_VARIABLE_NAMES = [
+// The variables the hourly background job reads, whichever host runs it (Render or Railway).
+export const BACKGROUND_VARIABLE_NAMES = [
   "APIFY_API_TOKEN",
   "CONVEX_DEPLOY_KEY",
   "CONVEX_URL",
@@ -18,9 +19,9 @@ export const RAILWAY_SCHEDULED_VARIABLE_NAMES = [
   "TECHIFY_CAMPAIGN_SLUG",
 ] as const;
 
-export type RailwayScheduledVariableName = typeof RAILWAY_SCHEDULED_VARIABLE_NAMES[number];
+export type BackgroundVariableName = typeof BACKGROUND_VARIABLE_NAMES[number];
 
-export type RailwayVariableInputs = {
+export type BackgroundVariableInputs = {
   campaignSlug: string;
   environment: Environment;
   apifyToken: string;
@@ -38,14 +39,15 @@ function required(value: string, name: string): string {
   return trimmed;
 }
 
-export function buildRailwayVariableValues(
-  inputs: RailwayVariableInputs,
-): Record<RailwayScheduledVariableName, string> {
+/**
+ * Builds the background job's variables with both switches off. The campaign's environment
+ * must match the Convex deploy key, so the job never writes leads into the wrong database.
+ */
+export function buildBackgroundVariableValues(
+  inputs: BackgroundVariableInputs,
+): Record<BackgroundVariableName, string> {
   if (!/^[a-z0-9][a-z0-9-]*$/.test(inputs.campaignSlug)) {
     throw new Error("campaign slug is invalid");
-  }
-  if (inputs.environment !== "production") {
-    throw new Error("Railway campaign variables require a production campaign config");
   }
   const convexDeployKey = required(inputs.convexDeployKey, "CONVEX_DEPLOY_KEY");
   const deploymentMatch = environmentMatchesDeployment(inputs.environment, convexDeployKey);
@@ -57,7 +59,7 @@ export function buildRailwayVariableValues(
     APIFY_API_TOKEN: required(inputs.apifyToken, "APIFY_API_TOKEN"),
     CONVEX_DEPLOY_KEY: convexDeployKey,
     CONVEX_URL: convexUrl,
-    PIPELINE_ENVIRONMENT: "production",
+    PIPELINE_ENVIRONMENT: inputs.environment,
     PIPELINE_SCHEDULE_ENABLED: "false",
     PIPELINE_UPLOAD_ENABLED: "false",
     PIPELINE_SERVICE_TOKEN: required(inputs.pipelineServiceToken, "PIPELINE_SERVICE_TOKEN"),

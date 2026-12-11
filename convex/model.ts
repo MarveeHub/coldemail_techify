@@ -89,7 +89,13 @@ export const employmentValidationStatus = v.union(
   v.literal("mismatch"),
   v.literal("unresolved"),
   v.literal("error"),
+  // Imported without a LinkedIn link, so the job check could not run. The source's own
+  // company stands in, and the lead is reported as "job not confirmed".
+  v.literal("not_checked"),
 );
+
+/** Where a candidate entered the campaign: an Apify search or a file the client imported. */
+export const candidateSource = v.union(v.literal("apify"), v.literal("import"));
 
 export const routingState = v.union(
   v.literal("needs_profile_enrichment"),
@@ -283,16 +289,21 @@ export function isDeployable(lead: DeployabilityInput): boolean {
 }
 
 export type OperationalDeployabilityInput = DeployabilityInput & {
-  employmentValidationStatus?: "pending" | "confirmed" | "mismatch" | "unresolved" | "error";
+  employmentValidationStatus?: "pending" | "confirmed" | "mismatch" | "unresolved" | "error" | "not_checked";
   currentCompanyRequalificationRequired?: boolean;
   approvedCompanyDomains?: Array<{ domain: string }>;
   normalizedEmail?: string;
   verificationExpiresAt?: number;
 };
 
+/** Confirmed by the job check, or, without a LinkedIn link, the company the source named. */
+export function hasCurrentCompany(status: OperationalDeployabilityInput["employmentValidationStatus"]): boolean {
+  return status === "confirmed" || status === "not_checked";
+}
+
 export function isOperationallyDeployable(lead: OperationalDeployabilityInput, now = Date.now()): boolean {
   const emailDomain = lead.normalizedEmail?.split("@")[1];
-  return isDeployable(lead) && lead.employmentValidationStatus === "confirmed" &&
+  return isDeployable(lead) && hasCurrentCompany(lead.employmentValidationStatus) &&
     lead.currentCompanyRequalificationRequired === false &&
     emailDomain !== undefined && (lead.approvedCompanyDomains ?? []).some((entry) => entry.domain === emailDomain) &&
     lead.verificationExpiresAt !== undefined && lead.verificationExpiresAt > now;

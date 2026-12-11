@@ -23,6 +23,7 @@ ADDED_FIELDS = [
     "cui_gate_status", "company_independence_status", "independence_gate_status",
     "company_gate_status", "title_gate_status",
     "initial_qualification_status", "initial_qualification_reason_codes_json",
+    "initial_qualification_blocking_codes_json",
 ]
 
 
@@ -349,29 +350,39 @@ def qualify(row, config):
     title_status, title_reason = title_gate(row, config["contacts"])
     result["title_gate_status"] = title_status
     reasons.append(title_reason)
+    # The codes that decided the status, apart from the passes recorded beside them. Client
+    # wording is built from these, so a pass such as `cui_unknown` is never given as a reason.
+    title_blocking = [title_reason] if title_status == "reject" else []
 
     if suppressed:
         status, company_status = "do_not_contact", "reject"
         reasons.append("suppressed_or_prior_excluded")
+        blocking = ["suppressed_or_prior_excluded"]
     elif identity_status == "conflict" or clean(row.get("merge_status")).casefold() == "review_required":
         status, company_status = "insufficient_evidence", "review"
         reasons.extend(identity_reasons or ["merge_review_required"])
+        blocking = identity_reasons or ["merge_review_required"]
     elif company_failures:
         status, company_status = "disqualified", "reject"
         reasons.extend(company_failures)
+        blocking = company_failures + title_blocking
     elif company_reviews:
         status, company_status = "insufficient_evidence", "review"
         reasons.extend(company_reviews)
+        blocking = company_reviews + title_blocking
     elif title_status == "reject":
         status, company_status = "disqualified", "continue"
+        blocking = title_blocking
     else:
         status = "shortlisted"
         company_status = "continue_provisionally" if company_provisional else "continue"
         reasons.extend(company_provisional)
+        blocking = []
 
     result["company_gate_status"] = company_status
     result["initial_qualification_status"] = status
     result["initial_qualification_reason_codes_json"] = json.dumps(sorted(set(reasons)))
+    result["initial_qualification_blocking_codes_json"] = json.dumps(sorted(set(blocking)))
     return result
 
 

@@ -86,10 +86,10 @@ describe("the campaign build is explained in plain language", () => {
     expect(section).toContain("Always say plainly whether money moves and whether anything is sent");
   });
 
-  it("sends internal failures to Techify rather than to the user", async () => {
+  it("fixes internal failures in the repository rather than handing them to the user", async () => {
     const section = await userVoiceSection();
     expect(section).toContain("do not hand the user a debugging task");
-    expect(section).toContain("Escalate to Techify only when");
+    expect(section).toContain("fix it in the repository, run the relevant check");
     expect(section).toContain("Never ask the user to open a file, read JSON, check a hash, inspect a schema, or inspect source code for you");
   });
 });

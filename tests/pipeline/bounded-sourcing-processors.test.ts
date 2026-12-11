@@ -223,6 +223,7 @@ describe("qualification wiring", () => {
       sourceKey: "apify:code_crafter/leads-finder:1",
       status: "disqualified",
       reason: "Not the kind of company this campaign targets.",
+      codes: ["company_relevance_clear_non_fit"],
     });
   });
 

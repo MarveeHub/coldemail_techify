@@ -11,5 +11,5 @@
     "strict": true,
     "target": "ES2022"
   },
-  "include": ["./setup.ts", "./setup/**/*.ts", "./docs/**/*.ts", "./railway/**/*.ts"]
+  "include": ["./setup.ts", "./setup/**/*.ts", "./docs/**/*.ts", "./railway/**/*.ts", "./render/**/*.ts", "./background/**/*.ts"]
 }

@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import {
   assertBoundedCampaignSourcingSafety,
@@ -11,9 +11,41 @@ import {
   type SourceSearchCriteria,
 } from "./bounded-sourcing-contracts";
 import { BoundedSourcingLocalProcessors } from "./bounded-sourcing-processors";
-import { runBoundedSourcing, type BatchStatus, type BoundedSourcingResult } from "./bounded-sourcing-run";
+import {
+  dedupeCandidates,
+  runBoundedSourcing,
+  type BatchStatus,
+  type BoundedSourcingResult,
+  type BoundedSourcingRunOptions,
+  type QualificationOutcome,
+} from "./bounded-sourcing-run";
+import type { CsvRow } from "./csv";
+import {
+  assertImportLabel,
+  draftImportMapping,
+  fieldFillRates,
+  fieldWords,
+  importBatchKey,
+  importCostEstimate,
+  type ImportCost,
+  loadImportApproval,
+  loadImportMapping,
+  paidBatchSize,
+  readImportFile,
+  writeJsonAtomic,
+  type ImportApproval,
+  type ImportFile,
+  type ImportMapping,
+} from "./lead-import";
+import { reasonWording } from "./bounded-sourcing-processors";
+import { loadUnsureLeadRules, UNSURE_RULES_FILE, type UnsureLeadRules } from "./unsure-lead-rules";
 import { environmentMatchesDeployment, loadCampaignConfig, type CampaignConfig } from "./config";
-import { ConvexBoundedSourcingClient, ConvexPipelineClient, ConvexProviderRunClient } from "./convex-client";
+import {
+  ConvexBoundedSourcingClient,
+  ConvexPipelineClient,
+  ConvexProviderRunClient,
+  type HeldCandidate,
+} from "./convex-client";
 import { ApifyBatchClient } from "./providers/apify";
 import {
   parseReviewedSourcingCriteria,
@@ -319,6 +351,11 @@ export async function executeBoundedSourcing(options: {
   pollSliceMs?: number;
   sourceCheckpointOnly?: boolean;
   verificationCheckpointOnly?: boolean;
+  /**
+   * Leads that are not searched for: unsure leads the client has decided on (`held`), or the
+   * next batch of a file from another lead source (`import`).
+   */
+  leads?: { kind: "held" } | { kind: "import"; file: string; label: string };
 }): Promise<BoundedSourcingCommandResult> {
   const root = options.repositoryRoot ?? process.cwd();
   const campaignDirectory = resolve(root, "scripts", "campaigns", options.campaign);
@@ -395,7 +432,22 @@ export async function executeBoundedSourcing(options: {
     let batchKey: string;
     let batchCriteria = criteria;
     let segment: BoundedSourcingLaunch["segment"];
-    if (segmentPlan !== null) {
+    let providedLeads: BoundedSourcingRunOptions["providedLeads"];
+    if (options.leads) {
+      if (options.sourceCheckpointOnly || options.verificationCheckpointOnly) {
+        throw new BoundedSourcingCommandError("sourcing_checkpoint_mode_conflict");
+      }
+      const chosen = options.leads.kind === "held"
+        ? await chooseHeldBatch({
+          config, envelope, envelopeSha256: plan.envelopeSha256, state, sourcingClient, processors, apify,
+        })
+        : await chooseImportBatch({
+          config, envelope, campaignDirectory, root, file: options.leads.file, label: options.leads.label,
+          sourcingClient, processors,
+        });
+      batchKey = chosen.batchKey;
+      providedLeads = chosen.providedLeads;
+    } else if (segmentPlan !== null) {
       // A sliced search: each batch is one slice of the approved filter, named by what it
       // searches, so no slice is ever bought twice — not by a repeated firing, and not by a
       // later envelope with a raised budget.
@@ -505,17 +557,22 @@ export async function executeBoundedSourcing(options: {
         verificationCheckpointOnly: options.verificationCheckpointOnly,
       }),
       ...(options.pollSliceMs === undefined ? {} : { pollSliceMs: options.pollSliceMs }),
+      ...(providedLeads === undefined ? {} : { providedLeads }),
     });
     // A pipeline run is one execution slice. Finish its lock even when the durable batch
     // remains in progress; the next firing can then reattach to the recorded Actor run.
     await state.finish({ runId: started.runId, environment: config.environment, lockToken });
+    // Read again after the batch: the figure read at the start leaves out what this run spent.
+    const after = await state.sourcingAllowance({
+      campaignSlug: config.campaign_slug, environment: config.environment,
+    });
     return {
       launch: {
         campaignSlug: config.campaign_slug,
         batchKey: result.batchKey,
         maxCandidates: Math.min(plan.maxTotalCandidates, allowance.remainingCandidates),
         approvedTotalUsd: envelope.limits.maxTotalUsd,
-        usedUsd: allowance.spentMicroUsd / 1_000_000,
+        usedUsd: (after.approved ? after : allowance).spentMicroUsd / 1_000_000,
         remainingUsd: allowance.remainingMicroUsd / 1_000_000,
         ...(segment === undefined ? {} : { segment }),
       },
@@ -523,7 +580,8 @@ export async function executeBoundedSourcing(options: {
     };
   } catch (error) {
     if (error instanceof BoundedSourcingCommandError
-      && (error.code === "sourcing_query_space_exhausted" || error.code === "sourcing_envelope_exhausted")) {
+      && (error.code === "sourcing_query_space_exhausted" || error.code === "sourcing_envelope_exhausted"
+        || error.code === "held_nothing_to_release" || error.code === "import_complete")) {
       // Every approved query has run, or the approved budget cannot cover another one. The
       // next scheduled tick is a normal terminal state, not a failed run and never a second
       // paid first page.
@@ -543,6 +601,386 @@ export async function executeBoundedSourcing(options: {
   } finally {
     await processors.dispose();
   }
+}
+
+type BatchChoice = { batchKey: string; providedLeads: NonNullable<BoundedSourcingRunOptions["providedLeads"]> };
+
+/**
+ * The normalized source rows of held leads.
+ *
+ * A lead held before rows were saved has only the fields the database keeps, which leave out
+ * facts such as the company's country and industry. Its search results are read again from
+ * Apify, free, so the fit check sees what the search returned. If they are gone, the stored
+ * fields are used, and `partial` counts those leads so the client can be told.
+ */
+async function heldRows(
+  held: HeldCandidate[], processors: BoundedSourcingLocalProcessors, apify: ApifyBatchClient | null,
+): Promise<{ rows: CsvRow[]; partial: number }> {
+  const rows = new Map(held.map((candidate) => {
+    const row = JSON.parse(candidate.sourceRowJson) as Record<string, unknown>;
+    return [candidate.sourceKey, Object.fromEntries(Object.entries(row)
+      .map(([key, value]) => [key, value === null || value === undefined ? "" : String(value)])) as CsvRow];
+  }));
+  const searches = new Map<string, HeldCandidate[]>();
+  const reread = new Set<string>();
+  for (const candidate of held) {
+    if (candidate.rowSaved || !candidate.sourceKey.startsWith("apify:")) continue;
+    searches.set(candidate.apifyDatasetId, [...searches.get(candidate.apifyDatasetId) ?? [], candidate]);
+  }
+  for (const [datasetId, group] of apify ? searches : []) {
+    try {
+      const items = await apify!.readCompletedDataset(datasetId, 1000);
+      const found = await processors.searchRows({
+        items, actorId: group[0].sourceKey.split(":")[1], runId: group[0].apifyRunId, datasetId,
+      });
+      const wanted = new Set(group.map((candidate) => candidate.sourceKey));
+      for (const row of found) {
+        if (!wanted.has(row.source_key)) continue;
+        rows.set(row.source_key, row);
+        reread.add(row.source_key);
+      }
+    } catch {
+      // The results have expired, or came from a search the current mapping cannot read.
+    }
+  }
+  return {
+    rows: held.map((candidate) => rows.get(candidate.sourceKey) as CsvRow),
+    partial: held.filter((candidate) => !candidate.rowSaved && !reread.has(candidate.sourceKey)).length,
+  };
+}
+
+/**
+ * Which saved leads a batch works on: fit leads an earlier batch had no room to check, and
+ * unsure leads the client has now decided on.
+ *
+ * An unfinished release batch comes first, with the exact leads it was opened with, so a paid
+ * check already started is collected rather than repeated. Otherwise the saved leads are checked
+ * again, free and locally, under the client's saved decisions, and those that can now go ahead
+ * (or be left out) form the next batch. Leads still undecided stay held.
+ */
+async function chooseHeldBatch(input: {
+  config: CampaignConfig; envelope: SourcingEnvelope; envelopeSha256: string;
+  state: ConvexPipelineClient; sourcingClient: ConvexBoundedSourcingClient;
+  processors: BoundedSourcingLocalProcessors; apify: ApifyBatchClient;
+}): Promise<BatchChoice> {
+  const scope = { campaignSlug: input.config.campaign_slug, environment: input.config.environment };
+  const leadsFrom = async (held: HeldCandidate[]): Promise<BatchChoice["providedLeads"]> => ({
+    kind: "held",
+    candidates: input.processors.adoptRows((await heldRows(held, input.processors, input.apify)).rows),
+    externalRunId: "held", datasetId: "held",
+    candidateIds: new Map(held.map((candidate) => [candidate.sourceKey, candidate.candidateId])),
+  });
+  for (let release = 1; release <= 10_000; release += 1) {
+    const batchKey = ["held", input.config.environment, input.config.campaign_slug,
+      input.envelopeSha256.slice(0, 12), `release-${release}`].join(":");
+    const batch = await input.sourcingClient.getBatch(batchKey);
+    if (batch?.status === "in_progress") {
+      const { candidates } = await input.state.listHeldCandidates({ ...scope, sourceKeys: batch.providedSourceKeys ?? [] });
+      return { batchKey, providedLeads: await leadsFrom(candidates) };
+    }
+    if (batch !== null) continue;
+    const { candidates: held, openBatch } = await input.state.listHeldCandidates({
+      ...scope, envelopeSha256: input.envelopeSha256,
+    });
+    // A batch still open may have some of these leads in a paid check right now. It finishes
+    // first, so no lead is checked twice.
+    if (openBatch) {
+      throw new BoundedSourcingCommandError("held_nothing_to_release", "Another batch is still running. It finishes first.");
+    }
+    const outcomes = await input.processors.qualify(
+      input.processors.adoptRows((await heldRows(held, input.processors, input.apify)).rows),
+    );
+    const ready = new Set(outcomes.filter((outcome) => outcome.status !== "insufficient_evidence")
+      .map((outcome) => outcome.sourceKey));
+    const chosen = held.filter((candidate) => ready.has(candidate.sourceKey)).slice(0, paidBatchSize(input.envelope));
+    if (chosen.length === 0) {
+      throw new BoundedSourcingCommandError(
+        "held_nothing_to_release",
+        "No saved leads are ready to check. Unsure leads wait for your decision on their group.",
+      );
+    }
+    return { batchKey, providedLeads: await leadsFrom(chosen) };
+  }
+  throw new BoundedSourcingCommandError("held_nothing_to_release", "No saved leads are ready to check.");
+}
+
+export function importMappingPath(campaignDirectory: string, label: string): string {
+  return resolve(campaignDirectory, "leads", "import-mappings", `${label}.json`);
+}
+
+export function importApprovalPath(campaignDirectory: string, fileSha256: string): string {
+  return resolve(campaignDirectory, "leads", "imports", fileSha256.slice(0, 16), "approval.json");
+}
+
+/**
+ * The next batch of a file from another lead source.
+ *
+ * The file is normalized the same way every time, so its batches hold the same leads on
+ * every run: an unfinished one resumes, and a finished one is never checked again.
+ */
+async function chooseImportBatch(input: {
+  config: CampaignConfig; envelope: SourcingEnvelope; campaignDirectory: string; root: string;
+  file: string; label: string;
+  sourcingClient: ConvexBoundedSourcingClient; processors: BoundedSourcingLocalProcessors;
+}): Promise<BatchChoice> {
+  const label = assertImportLabel(input.label);
+  const file = await readImportFile(resolve(input.root, input.file));
+  const approval = await loadImportApproval(importApprovalPath(input.campaignDirectory, file.sha256));
+  if (!approval || approval.file_sha256 !== file.sha256 || approval.label !== label) {
+    throw new BoundedSourcingCommandError(
+      "import_not_approved",
+      "Checking this file has not been approved yet. Show the most it can cost and ask first.",
+    );
+  }
+  const mappingPath = importMappingPath(input.campaignDirectory, label);
+  await loadImportMapping(mappingPath, label);
+  const candidates = await input.processors.normalizeImport({
+    items: file.rows, label, mappingPath, fileSha256: file.sha256,
+  });
+  const size = paidBatchSize(input.envelope);
+  for (let part = 1; (part - 1) * size < candidates.length; part += 1) {
+    const batchKey = importBatchKey({
+      environment: input.config.environment, campaignSlug: input.config.campaign_slug,
+      fileSha256: file.sha256, part,
+    });
+    const batch = await input.sourcingClient.getBatch(batchKey);
+    if (batch === null || batch.status === "in_progress") {
+      return {
+        batchKey,
+        providedLeads: {
+          kind: "import",
+          candidates: candidates.slice((part - 1) * size, part * size),
+          externalRunId: `import:${file.sha256.slice(0, 16)}`,
+          datasetId: `import:${label}`,
+        },
+      };
+    }
+  }
+  throw new BoundedSourcingCommandError("import_complete", "Every lead in this file has been checked.");
+}
+
+/** The campaign directory's own files, for commands that read them without a run. */
+async function campaignContext(campaign: string, root: string): Promise<{
+  config: CampaignConfig; envelope: SourcingEnvelope; campaignDirectory: string;
+}> {
+  let config: CampaignConfig;
+  try {
+    config = await loadCampaignConfig(campaign);
+  } catch {
+    throw new BoundedSourcingCommandError(
+      "campaign_not_set_up",
+      "This campaign's technical setup has not been completed yet.",
+    );
+  }
+  const campaignDirectory = resolve(root, "scripts", "campaigns", campaign);
+  const envelope = await loadSourcingEnvelope(sourcingEnvelopePath(campaignDirectory));
+  return { config, envelope, campaignDirectory };
+}
+
+/** What is left of the approved budget, or null when the campaign database cannot be read. */
+async function remainingBudgetUsd(
+  config: CampaignConfig, environment: Record<string, string | undefined> | undefined,
+): Promise<number | null> {
+  const url = environment?.CONVEX_URL?.trim();
+  const token = environment?.PIPELINE_SERVICE_TOKEN?.trim();
+  if (!url || !token) return null;
+  try {
+    const allowance = await new ConvexPipelineClient(url, token).sourcingAllowance({
+      campaignSlug: config.campaign_slug, environment: config.environment,
+    });
+    return allowance.approved ? allowance.remainingMicroUsd / 1_000_000 : null;
+  } catch {
+    return null;
+  }
+}
+
+export type UnsureGroup = { code: string; wording: string; count: number; examples: string[] };
+
+/**
+ * Unsure leads grouped by the reasons still waiting for the client. A reason with a saved
+ * decision is not asked again, even for a lead that is still held for another reason.
+ */
+export function groupUnsure(
+  outcomes: QualificationOutcome[], rows: Map<string, CsvRow>, rules: UnsureLeadRules,
+): UnsureGroup[] {
+  const groups = new Map<string, UnsureGroup>();
+  for (const outcome of outcomes) {
+    if (outcome.status !== "insufficient_evidence") continue;
+    const codes = outcome.codes?.length ? outcome.codes : ["no_qualification_result"];
+    // A lead unsure for two reasons is counted under each, since each is decided on its own.
+    for (const code of codes.filter((entry) => !rules.rules[entry])) {
+      const group = groups.get(code) ?? { code, wording: reasonWording(code), count: 0, examples: [] };
+      group.count += 1;
+      const row = rows.get(outcome.sourceKey);
+      if (row && group.examples.length < 3) {
+        const company = row.company_name || row.company_domain || "unnamed company";
+        // The company's own facts: the person's location says nothing about where it is based.
+        const revenue = Number(row.company_revenue_raw);
+        const detail = [row.company_employee_count_raw && `${row.company_employee_count_raw} staff`,
+          row.company_revenue_raw && (Number.isFinite(revenue) && revenue > 0
+            ? `$${revenue >= 1e6 ? `${(revenue / 1e6).toFixed(1)}M` : `${Math.round(revenue / 1e3)}K`} revenue`
+            : `revenue ${row.company_revenue_raw}`),
+          row.company_country && `based in ${row.company_country}`].filter(Boolean).join(", ");
+        group.examples.push(detail ? `${company} (${detail})` : company);
+      }
+      groups.set(code, group);
+    }
+  }
+  return [...groups.values()].sort((a, b) => b.count - a.count);
+}
+
+/**
+ * The held leads as the client should see them: grouped by reason, checked again under the
+ * decisions saved so far. Free: it reads the campaign and runs the local fit check only.
+ */
+export async function reviewHeldLeads(options: {
+  campaign: string; environment: Record<string, string | undefined>; repositoryRoot?: string;
+}): Promise<{
+  held: number; partial: number; groups: UnsureGroup[]; readyToInclude: number; readyToDrop: number;
+  waiting: number; rules: UnsureLeadRules;
+}> {
+  const root = options.repositoryRoot ?? process.cwd();
+  const { config, envelope, campaignDirectory } = await campaignContext(options.campaign, root);
+  const state = new ConvexPipelineClient(required(options.environment, "CONVEX_URL"), required(options.environment, "PIPELINE_SERVICE_TOKEN"));
+  const processors = new BoundedSourcingLocalProcessors(root, config, envelope);
+  try {
+    const saved = (await state.listHeldCandidates({ campaignSlug: config.campaign_slug, environment: config.environment })).candidates;
+    const held = saved.filter((candidate) => !candidate.waiting);
+    const apifyToken = options.environment.APIFY_API_TOKEN?.trim();
+    const { rows, partial } = await heldRows(held, processors, apifyToken ? new ApifyBatchClient({ apiToken: apifyToken }) : null);
+    const outcomes = await processors.qualify(processors.adoptRows(rows));
+    const rules = await loadUnsureLeadRules(resolve(campaignDirectory, "leads", UNSURE_RULES_FILE));
+    return {
+      held: held.length,
+      partial,
+      groups: groupUnsure(outcomes, new Map(rows.map((row) => [row.source_key, row])), rules),
+      readyToInclude: outcomes.filter((outcome) => outcome.likelyFit).length,
+      readyToDrop: outcomes.filter((outcome) => outcome.status === "disqualified").length,
+      waiting: saved.length - held.length,
+      rules,
+    };
+  } finally {
+    await processors.dispose();
+  }
+}
+
+export type ImportProfile = {
+  rows: number;
+  brokenRows: number;
+  matched: Array<{ field: string; filled: number }>;
+  unmatched: string[];
+  mappingCreated: boolean;
+  noIdentity: number;
+  duplicates: number;
+  noUsableEmailOrLinkedin: number;
+  fit: number;
+  notFit: number;
+  unsure: UnsureGroup[];
+  unsureCount: number;
+  withoutLinkedin: number;
+  cost: ImportCost;
+  /** What is left of the approved lead-search budget, when the campaign database can be read. */
+  remainingUsd: number | null;
+  fileSha256: string;
+  approval: ImportApproval | null;
+};
+
+/**
+ * Read a file from another lead source and run every free check on it, locally.
+ *
+ * Saves a draft column matching for the source the first time, and reuses the saved one
+ * after that. Nothing is written to the campaign and nothing is paid for.
+ */
+export async function profileLeadImport(options: {
+  campaign: string; file: string; label: string; repositoryRoot?: string;
+  environment?: Record<string, string | undefined>;
+}): Promise<ImportProfile> {
+  const root = options.repositoryRoot ?? process.cwd();
+  const label = assertImportLabel(options.label);
+  const { config, envelope, campaignDirectory } = await campaignContext(options.campaign, root);
+  const file: ImportFile = await readImportFile(resolve(root, options.file));
+  const mappingPath = importMappingPath(campaignDirectory, label);
+  let mapping: ImportMapping;
+  let mappingCreated = false;
+  try {
+    mapping = await loadImportMapping(mappingPath, label);
+  } catch {
+    mapping = draftImportMapping(label, file);
+    await mkdir(resolve(campaignDirectory, "leads", "import-mappings"), { recursive: true });
+    await writeJsonAtomic(mappingPath, mapping);
+    mappingCreated = true;
+  }
+  const mappedKeys = new Set(Object.values(mapping.fields).flatMap((paths) => typeof paths === "string" ? [paths] : paths));
+  const processors = new BoundedSourcingLocalProcessors(root, config, envelope);
+  try {
+    const candidates = mapping.fields.source_id
+      ? await processors.normalizeImport({ items: file.rows, label, mappingPath, fileSha256: file.sha256 })
+      : [];
+    // People are told apart by the identity columns; a row with none of them cannot be used.
+    const identity = mapping.fields.source_id === undefined ? []
+      : typeof mapping.fields.source_id === "string" ? [mapping.fields.source_id] : mapping.fields.source_id;
+    const noIdentity = file.rows.filter((row) => identity.every((key) => !(row[key] ?? "").trim())).length;
+    const { unique, duplicates } = dedupeCandidates(candidates);
+    const reachable = unique.filter((candidate) => candidate.workEmail || candidate.linkedinUrl.trim());
+    const outcomes = await processors.qualify(reachable);
+    const rows = new Map(reachable.map((candidate) => [candidate.sourceKey, candidate.fields as CsvRow]));
+    const fitKeys = new Set(outcomes.filter((outcome) => outcome.status === "qualified" || outcome.status === "qualified_cui_unknown")
+      .map((outcome) => outcome.sourceKey));
+    return {
+      rows: file.rows.length,
+      brokenRows: file.brokenRows,
+      matched: fieldFillRates(file, mapping).map((entry) => ({ field: fieldWords(entry.field), filled: entry.filled })),
+      unmatched: file.columns.filter((column) => !mappedKeys.has(column.key)).map((column) => column.header),
+      mappingCreated,
+      noIdentity,
+      // The normalizer keeps one row per person, so repeats it removed count here too.
+      duplicates: file.rows.length - noIdentity - candidates.length + duplicates.length,
+      noUsableEmailOrLinkedin: unique.length - reachable.length,
+      fit: fitKeys.size,
+      notFit: outcomes.filter((outcome) => outcome.status === "disqualified" || outcome.status === "do_not_contact").length,
+      unsure: groupUnsure(outcomes, rows,
+        await loadUnsureLeadRules(resolve(campaignDirectory, "leads", UNSURE_RULES_FILE))),
+      unsureCount: outcomes.filter((outcome) => outcome.status === "insufficient_evidence").length,
+      withoutLinkedin: reachable.filter((candidate) => fitKeys.has(candidate.sourceKey) && !candidate.linkedinUrl.trim()).length,
+      cost: importCostEstimate(envelope, fitKeys.size),
+      remainingUsd: await remainingBudgetUsd(config, options.environment),
+      fileSha256: file.sha256,
+      approval: await loadImportApproval(importApprovalPath(campaignDirectory, file.sha256)),
+    };
+  } finally {
+    await processors.dispose();
+  }
+}
+
+/** Record the client's yes to checking one file, at the most it can cost. */
+export async function approveLeadImport(options: {
+  campaign: string; file: string; label: string; approvalStatement: string; repositoryRoot?: string;
+}): Promise<ImportApproval> {
+  const root = options.repositoryRoot ?? process.cwd();
+  const label = assertImportLabel(options.label);
+  const statement = options.approvalStatement.trim();
+  if (!statement) {
+    throw new BoundedSourcingCommandError("import_approval_statement_missing", "Record the client's own words approving the cost. Nothing was saved.");
+  }
+  const { campaignDirectory } = await campaignContext(options.campaign, root);
+  await loadImportMapping(importMappingPath(campaignDirectory, label), label);
+  const profile = await profileLeadImport({ campaign: options.campaign, file: options.file, label, repositoryRoot: root });
+  if (profile.cost.people === 0) {
+    throw new BoundedSourcingCommandError("import_nothing_to_check", "No lead in this file passed the free checks, so there is nothing to pay for.");
+  }
+  const approval: ImportApproval = {
+    schema_version: 1, file_sha256: profile.fileSha256, label, rows: profile.rows,
+    people: profile.cost.people, estimate_usd: profile.cost.estimateUsd,
+    approval_statement: statement, approved_at: new Date().toISOString(),
+  };
+  const path = importApprovalPath(campaignDirectory, profile.fileSha256);
+  await mkdir(resolve(path, ".."), { recursive: true });
+  await writeJsonAtomic(path, approval);
+  const saved = await loadImportApproval(path);
+  if (!saved || saved.file_sha256 !== profile.fileSha256) {
+    throw new BoundedSourcingCommandError("import_approval_unconfirmed", "The approval could not be confirmed after saving. Nothing may be treated as approved.");
+  }
+  return saved;
 }
 
 /** What the client is told when a batch starts. Money and counts, nothing internal. */

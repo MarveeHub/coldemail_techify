@@ -1,6 +1,6 @@
 import { internalMutation } from "./_generated/server";
 import { v } from "convex/values";
-import { isOperationallyDeployable, mergeSuppressions, verificationStatus, type SuppressionEntry } from "./model";
+import { hasCurrentCompany, isOperationallyDeployable, mergeSuppressions, verificationStatus, type SuppressionEntry } from "./model";
 import { insertAuditEvent } from "./lib/audit";
 import { adjustCampaignStats } from "./lib/stats";
 import { assertBatchSize, assertPositiveInteger, assertTimestamp, normalizedEmail, normalizedText, optionalText, withoutUndefined } from "./lib/validation";
@@ -41,7 +41,7 @@ export const ingestBatch = internalMutation({
       const firstNameTrusted = row.firstName !== undefined
         ? row.firstNameTrusted === true
         : candidate.firstNameTrusted === true;
-      if (candidate.employmentValidationStatus !== "confirmed") throw new Error("verification requires confirmed current employment");
+      if (!hasCurrentCompany(candidate.employmentValidationStatus)) throw new Error("verification requires a current company");
       if (candidate.currentCompanyRequalificationRequired !== false) throw new Error("verification blocked by current-company requalification");
       const approvedCompanyDomains = candidate.approvedCompanyDomains ?? [];
       const emailDomain = email.split("@")[1];
@@ -287,7 +287,7 @@ export const ingestBatch = internalMutation({
       if (!candidateMapping) {
         await ctx.db.insert("leadProvenance", {
           campaignId: args.campaignId, leadId: lead._id, candidateId: candidate._id,
-          source: "apify", sourceId: candidate.sourceId, createdAt: now,
+          source: candidate.source, sourceId: candidate.sourceId, createdAt: now,
         });
       }
       const existingVerification = existingByCandidateRun;

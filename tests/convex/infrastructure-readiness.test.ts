@@ -82,8 +82,7 @@ async function campaignWithLeads(t: ReturnType<typeof testDb>) {
   await t.mutation(internal.providerRuns.markAttempted, { campaignId, runId: prepared.runId });
   await t.mutation(internal.providerRuns.complete, {
     campaignId, runId: prepared.runId, actualCount: 1, actualCostMicroUsd: 100_000,
-    externalRunId: "bounce-rate-run", datasetId: "dataset-bounce-rate",
-    bounceRateEstimate: 0.01,
+    externalRunId: "verification-run", datasetId: "dataset-verification",
   });
   return campaignId;
 }
@@ -287,7 +286,6 @@ describe("a fully provisioned, connected and warmed campaign satisfies every gat
       warmupReady: true,
       hasDeployableLeads: true,
       verificationFresh: true,
-      verificationBounceRateBelowThreePercent: true,
     });
     expect(Object.values(await gates(t, campaignId)).every(Boolean)).toBe(true);
   });

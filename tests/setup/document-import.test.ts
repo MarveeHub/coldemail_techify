@@ -341,7 +341,7 @@ describe("Techify Offer Creator markdown export", () => {
     ].join("\n"));
     const failed = await importQuestionnaireDocument({ filePath: unreadable });
     expect(failed.candidates).toEqual([]);
-    expect(failed.warnings.join(" ")).toContain("Techify Offer Creator export");
+    expect(failed.warnings.join(" ")).toContain("Offer Creator export");
     expect(failed.warnings.join(" ")).not.toContain("No setup facts could be read confidently");
     expect(candidate(failed, "publicBrandName")).toBeUndefined();
   });
@@ -374,7 +374,7 @@ describe("Techify Offer Creator markdown export", () => {
       "**Bold prose** appears throughout this document.",
     ].join("\n"));
     const result = await importQuestionnaireDocument({ filePath: path });
-    expect(result.warnings.join(" ")).not.toContain("Techify Offer Creator export");
+    expect(result.warnings.join(" ")).not.toContain("Offer Creator export");
   });
 
   it("rejects a credential hidden behind a bold label", async () => {

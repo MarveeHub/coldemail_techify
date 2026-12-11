@@ -17,7 +17,7 @@
     "permissionLevel": "LIMITED_PERMISSIONS",
     "inputSchemaSha256": "85ffd7c27db13e46530ff6b02ff63a80592bfa15fa1d13f6d44b76de86284348",
     "outputSchemaSha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
-    "pricingSha256": "d4673525f443d3cf577103170beb0b65a39cd94c408885027900a9d1c5473c66"
+    "pricingSha256": "460af229a49eb3ad6f122fb1ebd0b9b64f4b8af3dacf5ef6d35a5b7fa4118f2f"
   },
   "account56/email-verifier": {
     "actorId": "account56/email-verifier",

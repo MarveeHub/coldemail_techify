@@ -83,6 +83,7 @@ export const REQUIRED_RUNTIME_FUNCTIONS: readonly string[] = [
   "pipeline:completeProviderRequest",
   "pipeline:fail",
   "pipeline:failProviderRequest",
+  "pipeline:findSourcedPeople",
   "pipeline:finish",
   "pipeline:getLeadUploadCandidate",
   "pipeline:getProviderRequest",
@@ -90,6 +91,7 @@ export const REQUIRED_RUNTIME_FUNCTIONS: readonly string[] = [
   "pipeline:importSourcedCandidates",
   "pipeline:ingestSourcingVerifications",
   "pipeline:listEligibleLeadUploads",
+  "pipeline:listHeldCandidates",
   "pipeline:listSourcedCandidateIds",
   "pipeline:markLeadUploadAttempted",
   "pipeline:markLeadUploadNeedsReview",
@@ -337,7 +339,7 @@ async function convex(
   });
 }
 
-/** Where the real reason a Convex command failed is kept, for Techify rather than the client. */
+/** Where the real reason a Convex command failed is kept, for the coding agent rather than the client. */
 export const DIAGNOSTIC_PATH = ".techify/convex-setup.log";
 
 const MAXIMUM_DIAGNOSTIC_LENGTH = 32_000;
@@ -397,7 +399,7 @@ export function redactSecrets(text: string): string {
 }
 
 /**
- * Records what actually went wrong, where Techify can read it and the client never has to.
+ * Records what actually went wrong, where the coding agent can read it and the client never has to.
  *
  * The client is owed a sentence they can act on, and nothing more; a failure they cannot
  * diagnose is not theirs to diagnose. But somebody has to be able to tell a refused region
@@ -532,7 +534,7 @@ export async function runGuidedConvexSetup(options: GuidedConvexOptions): Promis
       await recordFailure(options, "authorizing Convex", login);
       await say([
         "Convex authorization did not finish. No database was created or changed.",
-        "The details have been saved for Techify.",
+        "The details have been saved for your coding agent.",
       ]);
       return { status: "failed", summary, reason: "convex_login_failed" };
     }
@@ -547,7 +549,7 @@ export async function runGuidedConvexSetup(options: GuidedConvexOptions): Promis
       "The saved Convex connection entry is not a valid deployment key.",
       "It was not changed, and no database was created or modified.",
       "",
-      "Tell Techify before continuing.",
+      "Your coding agent can find out why before setup continues.",
     ]);
     return { status: "failed", summary, reason: "existing_deploy_key_invalid" };
   }
@@ -573,7 +575,7 @@ export async function runGuidedConvexSetup(options: GuidedConvexOptions): Promis
         "",
         "Nothing was changed and no database was contacted.",
         "",
-        "Ask Techify to check this folder before continuing.",
+        "Your coding agent can check this folder before setup continues.",
       ]);
       return { status: "refused", summary, reason: "unconfirmed_existing_deployment" };
     }
@@ -603,7 +605,7 @@ export async function runGuidedConvexSetup(options: GuidedConvexOptions): Promis
     });
   };
 
-  /** Stops the run: one sentence for the client, the real reason kept for Techify. */
+  /** Stops the run: one sentence for the client, the real reason kept for the coding agent. */
   const stopped = async (
     step: string,
     result: ConvexCommandResult,
@@ -614,7 +616,7 @@ export async function runGuidedConvexSetup(options: GuidedConvexOptions): Promis
     detail?: string,
   ): Promise<GuidedConvexResult> => {
     await recordFailure(options, step, result, detail);
-    await say([...lines, "", "The details have been saved for Techify."]);
+    await say([...lines, "", "The details have been saved for your coding agent."]);
     return { status: "failed", summary, reason, ...extra };
   };
 
@@ -625,7 +627,7 @@ export async function runGuidedConvexSetup(options: GuidedConvexOptions): Promis
       "Your database was created, but this folder could not keep a note of it, so running",
       "setup again would make a second one.",
       "",
-      "Nothing else was changed. Tell Techify before running this again.",
+      "Nothing else was changed. Your coding agent must fix the note before running this again.",
     ]);
     return { status: "failed", summary, reason: "provenance_not_written",
       ...(projectName === null ? {} : { project: projectName }) };
@@ -696,7 +698,7 @@ export async function runGuidedConvexSetup(options: GuidedConvexOptions): Promis
       if (failed(created)) {
         return await stopped("creating the project", created, [
           "Your database could not be created just now. Nothing was changed.",
-          "Try again in a moment, or tell Techify if it keeps happening.",
+          "Try again in a moment. If it keeps happening, your coding agent can find out why.",
         ], "project_create_failed");
       }
       const identified = readCreatedProject(`${created.stdout}\n${created.stderr}`);
@@ -766,7 +768,7 @@ export async function runGuidedConvexSetup(options: GuidedConvexOptions): Promis
         "SETUP STOPPED",
         "",
         "This folder could not be written to, so setup cannot keep track of what it creates.",
-        "Nothing was created. Tell Techify before running this again.",
+        "Nothing was created. Your coding agent must fix the folder before running this again.",
       ]);
       return { status: "failed", summary, reason: "provenance_not_written" };
     }
@@ -776,7 +778,7 @@ export async function runGuidedConvexSetup(options: GuidedConvexOptions): Promis
     if (failed(created)) {
       return await stopped("creating the project", created, [
         "Your database could not be created just now. Nothing was changed.",
-        "Try again in a moment, or tell Techify if it keeps happening.",
+        "Try again in a moment. If it keeps happening, your coding agent can find out why.",
       ], "project_create_failed");
     }
 
@@ -800,7 +802,7 @@ export async function runGuidedConvexSetup(options: GuidedConvexOptions): Promis
       "SETUP STOPPED",
       "",
       "Setup could not work out which database this campaign should use, so it did not",
-      "touch anything. Tell Techify, and nothing will have been changed.",
+      "touch anything. Your coding agent can find out why; nothing was changed.",
     ]);
     return { status: "failed", summary, reason: "target_unknown" };
   }
@@ -840,7 +842,7 @@ export async function runGuidedConvexSetup(options: GuidedConvexOptions): Promis
       "Setup could not check your campaign database just now, so it stopped rather than",
       "guessing. Nothing was created or changed, and your database is untouched.",
       "",
-      "Run setup again in a moment. If it stops here twice, tell Techify.",
+      "Run setup again in a moment. If it stops here twice, your coding agent can find out why.",
     ], "deployment_check_failed", projectName === null ? {} : { project: projectName });
   }
   if (checked.state === "absent") {
@@ -850,7 +852,7 @@ export async function runGuidedConvexSetup(options: GuidedConvexOptions): Promis
         "SETUP STOPPED",
         "",
         "Setup could not work out where to create your database, so it created nothing.",
-        "Tell Techify, and nothing will have been changed.",
+        "Your coding agent can find out why; nothing was changed.",
       ]);
       return { status: "failed", summary, reason: "target_unknown" };
     }
@@ -915,7 +917,7 @@ export async function runGuidedConvexSetup(options: GuidedConvexOptions): Promis
         "Your Convex project and production deployment exist, but setup could not create a",
         "valid connection key. Nothing was installed into the database.",
         "",
-        "Run setup again, and tell Techify if it stops here a second time.",
+        "Run setup again. If it stops here a second time, your coding agent can find out why.",
       ]);
       return { status: "failed", summary, reason: "deploy_key_mismatch" };
     }
@@ -925,7 +927,7 @@ export async function runGuidedConvexSetup(options: GuidedConvexOptions): Promis
       // quietly building the campaign somewhere it should not live.
       await say([
         "Your database was not set up as a live one, so nothing was deployed.",
-        "Tell Techify — this is something we need to look at.",
+        "Your coding agent can set up a production deployment in this Convex project instead.",
       ]);
       return { status: "failed", summary, reason: "deployment_not_production" };
     }
@@ -999,7 +1001,7 @@ export async function runGuidedConvexSetup(options: GuidedConvexOptions): Promis
   if (missing === null || missing.length > 0) {
     return await stopped("checking the campaign software", spec, [
       "Your database was set up but could not be confirmed as working. Nothing was lost.",
-      "Run setup again, and tell Techify if it does not confirm the second time.",
+      "Run setup again. If it does not confirm the second time, your coding agent can find out why.",
     ], "verification_failed", { deployment }, describeVerification(spec, missing));
   }
 

@@ -442,7 +442,6 @@ export type CompleteProviderRunArgs = {
   datasetId?: string;
   actualCount: number;
   actualCostMicroUsd: number;
-  bounceRateEstimate?: number;
   providerStatusRaw?: string;
 };
 
@@ -464,10 +463,6 @@ export async function completeProviderRun(ctx: MutationCtx, args: CompleteProvid
     }
     assertNonNegativeInteger(args.actualCount, "actualCount");
     assertNonNegativeInteger(args.actualCostMicroUsd, "actualCostMicroUsd");
-    if (args.bounceRateEstimate !== undefined &&
-      (!Number.isFinite(args.bounceRateEstimate) || args.bounceRateEstimate < 0 || args.bounceRateEstimate > 1)) {
-      throw new Error("bounce rate must be between 0 and 1");
-    }
     const incomingExternalRunId = optionalText(args.externalRunId, "externalRunId", 200);
     if (run.externalRunId !== undefined && incomingExternalRunId !== undefined && run.externalRunId !== incomingExternalRunId) {
       throw new Error("provider external run identity conflict");
@@ -491,7 +486,6 @@ export async function completeProviderRun(ctx: MutationCtx, args: CompleteProvid
     await ctx.db.patch(run._id, {
       externalRunId, datasetId,
       actualCount: args.actualCount, actualCostMicroUsd: args.actualCostMicroUsd,
-      bounceRateEstimate: args.bounceRateEstimate,
       providerStatusRaw: optionalText(args.providerStatusRaw, "providerStatusRaw", 200),
       capBreached, status, errorCode: capBreached ? "cap_breached" : undefined, completedAt: now,
     });
@@ -546,7 +540,7 @@ export const complete = internalMutation({
     campaignId: v.id("campaigns"), runId: v.id("providerRuns"),
     externalRunId: v.optional(v.string()), datasetId: v.optional(v.string()),
     actualCount: v.number(), actualCostMicroUsd: v.number(),
-    bounceRateEstimate: v.optional(v.number()), providerStatusRaw: v.optional(v.string()),
+    providerStatusRaw: v.optional(v.string()),
   },
   handler: completeProviderRun,
 });

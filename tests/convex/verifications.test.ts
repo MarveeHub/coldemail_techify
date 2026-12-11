@@ -155,7 +155,7 @@ describe("verification and deployability invariants", () => {
       campaignId, providerRunId: runId,
       rows: [{ candidateId: candidate!._id, email: "one@example.com", classification: "safe" as const, providerStatusRaw: "valid", verifiedAt: 1_800_000_000_000 }],
     };
-    await expect(t.mutation(internal.verifications.ingestBatch, input)).rejects.toThrow("confirmed current employment");
+    await expect(t.mutation(internal.verifications.ingestBatch, input)).rejects.toThrow("verification requires a current company");
     await t.mutation(internal.leads.applyValidationBatch, {
       campaignId,
       rows: [{
@@ -164,7 +164,7 @@ describe("verification and deployability invariants", () => {
         routingState: "current_company_requalification_required",
       }],
     });
-    await expect(t.mutation(internal.verifications.ingestBatch, input)).rejects.toThrow("confirmed current employment");
+    await expect(t.mutation(internal.verifications.ingestBatch, input)).rejects.toThrow("verification requires a current company");
   });
 
   it("removes deployability and deployable routing when qualification becomes disqualified", async () => {

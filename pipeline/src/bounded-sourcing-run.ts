@@ -20,6 +20,7 @@ import type {
 import type { ProviderStage } from "./providers/registry";
 import { approvedSourcingProvider, type SourcingEnvelope, type SourcingProviderEntry } from "./sourcing-envelope";
 import type { RunCallBudget } from "./run-budget";
+import { paidBatchSize } from "./lead-import";
 
 /**
  * The bounded multi-candidate sourcing run.
@@ -75,11 +76,16 @@ export type QualificationOutcome = {
    * reviewed qualification found already excluded — never a manual or legal decision.
    */
   suppressionSourceKey?: string;
+  /** The qualifier's blocking codes for anything that did not simply fit. */
+  codes?: string[];
+  /** An unsure lead the client chose to include. */
+  likelyFit?: boolean;
 };
 
 export type EmploymentOutcome = {
   sourceKey: string;
-  status: "confirmed" | "mismatch" | "unresolved" | "error";
+  /** `not_checked`: the source gave no LinkedIn link, so the job check could not run. */
+  status: "confirmed" | "not_checked" | "mismatch" | "unresolved" | "error";
   reason: string;
   firstNameTrusted?: boolean;
   currentJobTitle?: string;
@@ -122,6 +128,8 @@ export interface BoundedSourcingProcessors {
     provider: SourcingProviderEntry;
     externalRunId: string;
   }): Promise<EmploymentOutcome[]>;
+  /** Record on each lead's row that its job was not checked, at the company its source named. */
+  markJobNotChecked?(outcomes: EmploymentOutcome[]): void;
   normalizeEnrichment(input: {
     candidates: SourcedCandidate[];
     items: Array<Record<string, unknown>>;
@@ -136,6 +144,12 @@ export interface BoundedSourcingProcessors {
 
 /** The bounded persistence surface. Nothing here can upload, activate, or send. */
 export interface BoundedSourcingPersistence {
+  /**
+   * People this campaign already holds under another source key, matched by LinkedIn
+   * profile and by email. Returns each candidate's source key mapped to the earlier one.
+   * The same person from a CSV and from a lead search is one person.
+   */
+  findSourcedPeople?(candidates: SourcedCandidate[]): Promise<Map<string, string>>;
   importCandidates(candidates: SourcedCandidate[], provenance: {
     externalRunId: string; datasetId: string;
   }): Promise<Map<string, string>>;
@@ -153,9 +167,9 @@ export interface BoundedSourcingPersistence {
 export interface BoundedSourcingBatchState {
   getBatch(batchKey: string): Promise<{
     batchId: string; stage: BatchStage; status: BatchStatus;
-    requestedCandidateCap: number;
+    requestedCandidateCap: number; providedSourceKeys?: string[] | null;
   } | null>;
-  open(input: { batchKey: string; requestedCandidateCap: number }): Promise<{
+  open(input: { batchKey: string; requestedCandidateCap: number; providedSourceKeys?: string[] }): Promise<{
     batchId: string; reattached: boolean; stage: BatchStage; status: BatchStatus;
     requestedCandidateCap: number;
   }>;
@@ -181,6 +195,12 @@ export type BatchCounters = {
   /** Distinct current-company domains among safe people in this batch. */
   safeCompanyCount?: number;
   rejectedCount: number;
+  /** Unsure leads held for the client's decision; never counted as rejected. */
+  heldCount?: number;
+  /** Leads kept with their job not confirmed. */
+  jobNotCheckedCount?: number;
+  /** Fit leads this batch had no room to check; the next run checks them first. */
+  waitingCount?: number;
   persistedCount: number;
 };
 
@@ -201,6 +221,8 @@ export type BoundedSourcingResult = {
   counters: BatchCounters;
   /** Every candidate that did not survive, with why. */
   rejections: Array<{ sourceKey: string; reason: string }>;
+  /** Unsure leads held for the client's decision, with the reason codes they are grouped by. */
+  held?: Array<{ sourceKey: string; reason: string; codes: string[] }>;
   sourceReceipt?: { externalRunId: string; datasetId: string; savedCount: number };
 };
 
@@ -219,6 +241,11 @@ function providerFailureMessage(
   if (diagnostic?.errorType === "full-permission-actor-not-approved" && diagnostic.approvalUrl) {
     return `Apify needs your one-time approval before the ${stageLabel} can run. Open ${diagnostic.approvalUrl}, approve the Actor permissions, then tell me when it is done.`;
   }
+  // Free-plan limits arrive as a refusal in the dataset: the lead finder refuses API runs, and
+  // Harvest stops above 10 profiles. Both read "free" with "plan" or "users".
+  if (reason === "apify_provider_error_dataset" && /\bfree\b.*\b(plan|users?)\b/i.test(diagnostic?.message ?? "")) {
+    return `Apify's free plan does not allow the ${stageLabel} the agent runs. Apify said: "${diagnostic?.message}" Nothing more was collected. Choose a paid plan in Apify (SOP Part 3, Step 16), then tell me when it is done.`;
+  }
   if (reason === "apify_provider_error_dataset") {
     return `The ${stageLabel} service returned an error instead of results, so nothing was collected.`;
   }
@@ -228,15 +255,19 @@ function providerFailureMessage(
   if (reason === "apify_usage_ambiguous") {
     return `The ${stageLabel} service did not report what it did, so this needs a person to check it.`;
   }
-  return `The ${stageLabel} could not be completed. Techify support needs to look at it.`;
+  return `The ${stageLabel} could not be completed. Your coding agent can find out why.`;
 }
 
 const EMPTY_COUNTERS: BatchCounters = {
   sourcedCount: 0, normalizedCount: 0, duplicateCount: 0, qualifiedCount: 0,
   employmentConfirmedCount: 0, enrichedCount: 0, verifiedCount: 0,
   safeCompanyCount: 0,
-  rejectedCount: 0, persistedCount: 0,
+  rejectedCount: 0, heldCount: 0, persistedCount: 0,
 };
+
+function emailDomain(value: string | null): string {
+  return usableWorkEmail(value)?.split("@")[1] ?? "";
+}
 
 function usableWorkEmail(value: string | null): string | null {
   if (!value) return null;
@@ -341,6 +372,17 @@ export type BoundedSourcingRunOptions = {
   batchState: BoundedSourcingBatchState;
   allowance(): Promise<SourcingAllowance>;
   pollSliceMs?: number;
+  /**
+   * Leads that do not come from a paid search: normalized rows from the client's own file
+   * (`import`), or unsure leads the client has now released (`held`, with their saved ids).
+   */
+  providedLeads?: {
+    kind: "import" | "held";
+    candidates: SourcedCandidate[];
+    externalRunId: string;
+    datasetId: string;
+    candidateIds?: Map<string, string>;
+  };
   /** Stop successfully after the source dataset is normalized and saved to Convex. */
   sourceCheckpointOnly?: boolean;
   /** Measure verification yield without keeping leads or crossing the approved lead cap. */
@@ -383,6 +425,8 @@ export async function runBoundedSourcing(options: BoundedSourcingRunOptions): Pr
   const now = options.now ?? Date.now;
   const counters: BatchCounters = { ...EMPTY_COUNTERS };
   const rejections: Array<{ sourceKey: string; reason: string }> = [];
+  // Unsure leads: kept, grouped by reason, and held for the client's decision.
+  const held: Array<{ sourceKey: string; reason: string; codes: string[] }> = [];
 
   const firstAllowance = await options.allowance();
   if (!firstAllowance.approved) {
@@ -403,10 +447,11 @@ export async function runBoundedSourcing(options: BoundedSourcingRunOptions): Pr
   if (existingBatch?.status === "complete") {
     return {
       batchKey: options.batchKey, batchId: existingBatch.batchId, status: "complete",
-      stage: "complete", counters, rejections,
+      stage: "complete", counters, rejections, held,
     };
   }
-  const availableOpenCap = boundedRequestCount({
+  // Leads already in hand do not use the search allowance; their batch holds exactly them.
+  const availableOpenCap = options.providedLeads ? Math.max(1, options.providedLeads.candidates.length) : boundedRequestCount({
     stage: "source_leads",
     wanted: options.batchTarget,
     providerMaxRecords: providerAffordableUnits(
@@ -430,7 +475,7 @@ export async function runBoundedSourcing(options: BoundedSourcingRunOptions): Pr
       batchKey: options.batchKey, batchId: batch.batchId, status: "stopped",
       reason: "The approved number of leads for this campaign has been reached.",
       stoppedReason: "candidate_allowance_exhausted",
-      stage: batch.stage, counters, rejections,
+      stage: batch.stage, counters, rejections, held,
     };
   }
 
@@ -439,11 +484,13 @@ export async function runBoundedSourcing(options: BoundedSourcingRunOptions): Pr
   const openCap = existingBatch?.requestedCandidateCap ?? availableOpenCap;
   const batch = await options.batchState.open({
     batchKey: options.batchKey, requestedCandidateCap: openCap,
+    ...(options.providedLeads
+      ? { providedSourceKeys: options.providedLeads.candidates.map((candidate) => candidate.sourceKey) } : {}),
   });
   if (batch.status === "complete") {
     return {
       batchKey: options.batchKey, batchId: batch.batchId, status: "complete",
-      stage: "complete", counters, rejections,
+      stage: "complete", counters, rejections, held,
     };
   }
 
@@ -458,7 +505,7 @@ export async function runBoundedSourcing(options: BoundedSourcingRunOptions): Pr
     });
     return {
       batchKey: options.batchKey, batchId: batch.batchId, status: "stopped",
-      reason: clientReason, stoppedReason: reason, stage, counters, rejections,
+      reason: clientReason, stoppedReason: reason, stage, counters, rejections, held,
       ...(providerDiagnostic ? { providerDiagnostic } : {}),
     };
   };
@@ -469,7 +516,7 @@ export async function runBoundedSourcing(options: BoundedSourcingRunOptions): Pr
     return {
       batchKey: options.batchKey, batchId: batch.batchId, status: "in_progress",
       reason: "The search is still running. It will carry on from here next time.",
-      stage, counters, rejections,
+      stage, counters, rejections, held,
     };
   };
 
@@ -531,77 +578,113 @@ export async function runBoundedSourcing(options: BoundedSourcingRunOptions): Pr
   };
 
   // ---- Source -------------------------------------------------------------------
-  const sourceActorInput = buildSourceActorInput({
-    criteria: options.criteria,
-    fetchCount: batch.requestedCandidateCap,
-  });
-  const sourceIdentity = deterministicBoundedRequest({
-    environment: options.environment,
-    campaignSlug: options.campaignSlug,
-    batchKey: options.batchKey,
-    stage: "source_leads",
-    providerKey: sourceProvider.providerKey,
-    subjectKey: "batch",
-    actorId: sourceProvider.actorId,
-    buildId: sourceProvider.buildId,
-    actorInput: sourceActorInput,
-    recordCap: sourceProvider.maxRecordsPerCall,
-    costCapMicroUsd: Math.round(sourceProvider.costCeilingUsdPerCall * 1_000_000),
-    requestedCount: batch.requestedCandidateCap,
-  });
-  const storedSourceRequest = await options.providerState.getProviderRequest(sourceIdentity.requestId);
-  const sourceRoom = storedSourceRequest
-    ? { ok: true as const, requestedCount: batch.requestedCandidateCap }
-    : roomForCall(firstAllowance, sourceProvider, batch.requestedCandidateCap, "source_leads");
-  if (!sourceRoom.ok) return await stop("sourcing", "envelope_exhausted", sourceRoom.reason);
-  const sourced = await dispatch({
-    stage: "source_leads",
-    provider: sourceProvider,
-    subjectKey: "batch",
-    // fetch_count comes from the bound, never from the provider's own default.
-    actorInput: sourceActorInput,
-    requestedCount: sourceRoom.requestedCount,
-  });
-  if (sourced.status === "in_progress") return await waiting("sourcing");
-  if (sourced.status !== "complete") {
-    return await stop(
-      "sourcing", sourced.reason, providerFailureMessage(sourced.reason, "lead search", sourced.diagnostic),
-      sourced.diagnostic,
-    );
-  }
-  counters.sourcedCount = sourced.items.length;
+  // Leads from the client's own file, or unsure leads the client released, skip the paid
+  // search: they are already in hand.
+  const provided = options.providedLeads;
+  const noneNew = provided?.kind === "import" ? "The file had no new leads."
+    : provided?.kind === "held" ? "None of the held leads can go ahead yet."
+      : "The search returned no new leads this time.";
+  let normalized: SourcedCandidate[];
+  let receipt: { externalRunId: string; datasetId: string };
+  if (provided) {
+    counters.sourcedCount = provided.candidates.length;
+    normalized = provided.candidates;
+    receipt = { externalRunId: provided.externalRunId, datasetId: provided.datasetId };
+  } else {
+    const sourceActorInput = buildSourceActorInput({
+      criteria: options.criteria,
+      fetchCount: batch.requestedCandidateCap,
+    });
+    const sourceIdentity = deterministicBoundedRequest({
+      environment: options.environment,
+      campaignSlug: options.campaignSlug,
+      batchKey: options.batchKey,
+      stage: "source_leads",
+      providerKey: sourceProvider.providerKey,
+      subjectKey: "batch",
+      actorId: sourceProvider.actorId,
+      buildId: sourceProvider.buildId,
+      actorInput: sourceActorInput,
+      recordCap: sourceProvider.maxRecordsPerCall,
+      costCapMicroUsd: Math.round(sourceProvider.costCeilingUsdPerCall * 1_000_000),
+      requestedCount: batch.requestedCandidateCap,
+    });
+    const storedSourceRequest = await options.providerState.getProviderRequest(sourceIdentity.requestId);
+    const sourceRoom = storedSourceRequest
+      ? { ok: true as const, requestedCount: batch.requestedCandidateCap }
+      : roomForCall(firstAllowance, sourceProvider, batch.requestedCandidateCap, "source_leads");
+    if (!sourceRoom.ok) return await stop("sourcing", "envelope_exhausted", sourceRoom.reason);
+    const sourced = await dispatch({
+      stage: "source_leads",
+      provider: sourceProvider,
+      subjectKey: "batch",
+      // fetch_count comes from the bound, never from the provider's own default.
+      actorInput: sourceActorInput,
+      requestedCount: sourceRoom.requestedCount,
+    });
+    if (sourced.status === "in_progress") return await waiting("sourcing");
+    if (sourced.status !== "complete") {
+      return await stop(
+        "sourcing", sourced.reason, providerFailureMessage(sourced.reason, "lead search", sourced.diagnostic),
+        sourced.diagnostic,
+      );
+    }
+    counters.sourcedCount = sourced.items.length;
 
-  // ---- Normalize and dedupe ------------------------------------------------------
-  const normalized = await options.processors.normalize({
-    items: sourced.items, provider: sourceProvider,
-    externalRunId: sourced.externalRunId, datasetId: sourced.datasetId,
-  });
+    // ---- Normalize ----------------------------------------------------------------
+    normalized = await options.processors.normalize({
+      items: sourced.items, provider: sourceProvider,
+      externalRunId: sourced.externalRunId, datasetId: sourced.datasetId,
+    });
+    receipt = { externalRunId: sourced.externalRunId, datasetId: sourced.datasetId };
+  }
   counters.normalizedCount = normalized.length;
-  const { unique, duplicates } = dedupeCandidates(normalized);
-  counters.duplicateCount = duplicates.length;
-  rejections.push(...duplicates);
-  if (unique.length === 0) {
-    counters.rejectedCount = rejections.length;
-    return await stop("normalizing", "no_new_candidates", "The search returned no new leads this time.");
+
+  // ---- Dedupe and save ----------------------------------------------------------
+  let candidateIds: Map<string, string>;
+  let fresh: SourcedCandidate[];
+  if (provided?.kind === "held") {
+    // Released leads are already saved in the campaign; they are qualified again under the
+    // client's decisions, not imported a second time.
+    candidateIds = provided.candidateIds ?? new Map<string, string>();
+    fresh = normalized.filter((candidate) => candidateIds.has(candidate.sourceKey));
+  } else {
+    const { unique, duplicates } = dedupeCandidates(normalized);
+    counters.duplicateCount = duplicates.length;
+    rejections.push(...duplicates);
+    if (unique.length === 0) {
+      counters.rejectedCount = rejections.length - counters.duplicateCount;
+      return await stop("normalizing", "no_new_candidates", noneNew);
+    }
+    const known = await options.persistence.findSourcedPeople?.(unique) ?? new Map<string, string>();
+    const crossSource = unique.filter((candidate) => {
+      const earlier = known.get(candidate.sourceKey);
+      return earlier !== undefined && earlier !== candidate.sourceKey;
+    });
+    for (const candidate of crossSource) {
+      rejections.push({ sourceKey: candidate.sourceKey, reason: "Already in your campaign from another source." });
+    }
+    counters.duplicateCount += crossSource.length;
+    const newPeople = unique.filter((candidate) => !crossSource.includes(candidate));
+    if (newPeople.length === 0) {
+      counters.rejectedCount = rejections.length - counters.duplicateCount;
+      return await stop("normalizing", "no_new_candidates", noneNew);
+    }
+    candidateIds = await options.persistence.importCandidates(newPeople, {
+      externalRunId: receipt.externalRunId, datasetId: receipt.datasetId,
+    });
+    fresh = newPeople.filter((candidate) => candidateIds.has(candidate.sourceKey));
+    const seenEarlier = newPeople.filter((candidate) => !candidateIds.has(candidate.sourceKey));
+    for (const candidate of seenEarlier) {
+      rejections.push({ sourceKey: candidate.sourceKey, reason: "Already found in an earlier search batch." });
+    }
+    counters.duplicateCount += seenEarlier.length;
+    counters.persistedCount = candidateIds.size;
   }
-  const candidateIds = await options.persistence.importCandidates(unique, {
-    externalRunId: sourced.externalRunId, datasetId: sourced.datasetId,
-  });
-  const fresh = unique.filter((candidate) => candidateIds.has(candidate.sourceKey));
-  const seenEarlier = unique.filter((candidate) => !candidateIds.has(candidate.sourceKey));
-  for (const candidate of seenEarlier) {
-    rejections.push({ sourceKey: candidate.sourceKey, reason: "Already found in an earlier search batch." });
-  }
-  counters.duplicateCount += seenEarlier.length;
-  counters.persistedCount = candidateIds.size;
-  const sourceReceipt = {
-    externalRunId: sourced.externalRunId,
-    datasetId: sourced.datasetId,
-    savedCount: candidateIds.size,
-  };
+  const sourceReceipt = { ...receipt, savedCount: candidateIds.size };
   if (fresh.length === 0) {
-    counters.rejectedCount = rejections.length;
-    return await stop("normalizing", "no_new_candidates", "The search returned no new leads this time.");
+    counters.rejectedCount = rejections.length - counters.duplicateCount;
+    return await stop("normalizing", "no_new_candidates", noneNew);
   }
   if (options.sourceCheckpointOnly) {
     await options.batchState.advance({
@@ -610,7 +693,7 @@ export async function runBoundedSourcing(options: BoundedSourcingRunOptions): Pr
     return {
       batchKey: options.batchKey, batchId: batch.batchId, status: "checkpoint_complete",
       reason: "The lead search finished and its results were saved.",
-      stage: "qualifying", counters, rejections, sourceReceipt,
+      stage: "qualifying", counters, rejections, held, sourceReceipt,
     };
   }
 
@@ -627,19 +710,66 @@ export async function runBoundedSourcing(options: BoundedSourcingRunOptions): Pr
       return false;
     }
     if (outcome.status === "qualified" || outcome.status === "qualified_cui_unknown") return true;
+    if (outcome.status === "insufficient_evidence") {
+      held.push({ sourceKey: candidate.sourceKey, reason: outcome.reason, codes: outcome.codes ?? [] });
+      return false;
+    }
     rejections.push({ sourceKey: candidate.sourceKey, reason: outcome.reason });
     return false;
   });
   counters.qualifiedCount = qualified.length;
-  counters.rejectedCount = rejections.length;
+  counters.heldCount = held.length;
+  counters.rejectedCount = rejections.length - counters.duplicateCount;
   if (qualified.length === 0) {
-    return await stop("qualifying", "no_qualified_candidates", "None of the leads found this time were a fit.");
+    return await stop("qualifying", "no_qualified_candidates", held.length > 0
+      ? `None of the leads found this time were a clear fit. ${held.length} are unsure and held for your decision.`
+      : "None of the leads found this time were a fit.");
   }
 
+  // ---- Room ----------------------------------------------------------------------
+  // Each paid check takes a limited number of people per call. Fit leads beyond what one call
+  // of every check takes are not left behind: they stay saved as waiting, and the next run
+  // checks them before it buys a new search.
+  const working = qualified.slice(0, paidBatchSize(options.envelope));
+  counters.waitingCount = qualified.length - working.length;
+
   // ---- Employment validation ----------------------------------------------------
-  let current = qualified;
+  // A lead the source gave no LinkedIn link cannot have its job checked. It is not dropped:
+  // it continues as "job not confirmed", at the company the source named, and the email
+  // check still decides whether it is usable.
+  const unlinked = working.filter((candidate) => !candidate.linkedinUrl.trim());
+  let current = working.filter((candidate) => candidate.linkedinUrl.trim());
+  const unchecked: SourcedCandidate[] = [];
+  if (unlinked.length > 0) {
+    const validatedAt = now();
+    const outcomes: EmploymentOutcome[] = [];
+    for (const candidate of unlinked) {
+      const domain = candidate.companyDomain || emailDomain(candidate.workEmail);
+      if (!candidate.companyName.trim() || !domain) {
+        const reason = "There is no LinkedIn link to check their job, and no company name and website to go by.";
+        rejections.push({ sourceKey: candidate.sourceKey, reason });
+        // Recorded, so the lead is settled and never released again as waiting.
+        outcomes.push({ sourceKey: candidate.sourceKey, status: "unresolved", reason });
+        continue;
+      }
+      outcomes.push({
+        sourceKey: candidate.sourceKey, status: "not_checked",
+        reason: "Job not confirmed: the source had no LinkedIn link.",
+        ...(candidate.jobTitle ? { currentJobTitle: candidate.jobTitle } : {}),
+        currentCompanyName: candidate.companyName, currentCompanyDomain: domain,
+        employmentEvidenceKey: `source:${candidate.sourceKey}`,
+      });
+      unchecked.push({ ...candidate, companyDomain: domain });
+    }
+    options.processors.markJobNotChecked?.(outcomes.filter((outcome) => outcome.status === "not_checked"));
+    await options.persistence.recordEmployment(outcomes.flatMap((outcome) => {
+      const candidateId = candidateIds.get(outcome.sourceKey);
+      return candidateId ? [{ candidateId, outcome, validatedAt }] : [];
+    }));
+    counters.jobNotCheckedCount = unchecked.length;
+  }
   const employmentPlan = options.envelope.stages.employment_validation;
-  if (employmentPlan) {
+  if (employmentPlan && current.length > 0) {
     const provider = stageProvider(options.envelope, "employment_validation");
     const allowance = await options.allowance();
     if (!allowance.approved) return await stop("employment_validation", "envelope_unreadable", "The approved lead-search limits could not be read.");
@@ -683,6 +813,12 @@ export async function runBoundedSourcing(options: BoundedSourcingRunOptions): Pr
     current = batchCandidates.filter((candidate) => {
       const outcome = outcomes.find((entry) => entry.sourceKey === candidate.sourceKey);
       if (outcome?.status === "confirmed") return true;
+      if (outcome?.status === "not_checked") {
+        // Found only by company name: kept with the job not confirmed, at the source's company.
+        unchecked.push({ ...candidate, companyDomain: outcome.currentCompanyDomain ?? candidate.companyDomain });
+        counters.jobNotCheckedCount = unchecked.length;
+        return false;
+      }
       rejections.push({
         sourceKey: candidate.sourceKey,
         reason: outcome?.reason ?? "Their current job could not be confirmed.",
@@ -695,10 +831,12 @@ export async function runBoundedSourcing(options: BoundedSourcingRunOptions): Pr
         : candidate;
     });
     counters.employmentConfirmedCount = current.length;
-    counters.rejectedCount = rejections.length;
-    if (current.length === 0) {
-      return await stop("employment_validation", "no_confirmed_employment", "None of the leads found this time could be confirmed at their company.");
-    }
+    counters.rejectedCount = rejections.length - counters.duplicateCount;
+  }
+  current = [...current, ...unchecked];
+  counters.rejectedCount = rejections.length - counters.duplicateCount;
+  if (current.length === 0) {
+    return await stop("employment_validation", "no_confirmed_employment", "None of the leads found this time could be confirmed at their company.");
   }
 
   // ---- Work-email enrichment, only where one is actually missing -----------------
@@ -707,7 +845,14 @@ export async function runBoundedSourcing(options: BoundedSourcingRunOptions): Pr
     const email = usableWorkEmail(candidate.workEmail);
     if (email) emails.set(candidate.sourceKey, email);
   }
-  const missing = current.filter((candidate) => !emails.has(candidate.sourceKey));
+  // The email lookup works from a LinkedIn profile, so a lead with neither cannot get one.
+  for (const candidate of current) {
+    if (!emails.has(candidate.sourceKey) && !candidate.linkedinUrl.trim()) {
+      rejections.push({ sourceKey: candidate.sourceKey, reason: "No work email, and no LinkedIn link to look one up." });
+    }
+  }
+  const missing = current.filter((candidate) => !emails.has(candidate.sourceKey) && candidate.linkedinUrl.trim());
+  counters.rejectedCount = rejections.length - counters.duplicateCount;
   if (missing.length > 0 && options.verificationCheckpointOnly) {
     // This pilot approves checking source-supplied addresses, not a surprise email-finder run.
     for (const candidate of missing) {
@@ -773,7 +918,7 @@ export async function runBoundedSourcing(options: BoundedSourcingRunOptions): Pr
     }
     // Anyone beyond what the enrichment call could cover keeps their place for a later
     // batch rather than being silently dropped or silently charged for.
-    counters.rejectedCount = rejections.length;
+    counters.rejectedCount = rejections.length - counters.duplicateCount;
   }
 
   const verifiable = current.filter((candidate) => emails.has(candidate.sourceKey));
@@ -851,7 +996,7 @@ export async function runBoundedSourcing(options: BoundedSourcingRunOptions): Pr
   counters.safeCompanyCount = new Set(safe
     .map((outcome) => verifiedDomains.get(outcome.sourceKey) ?? "")
     .filter(Boolean)).size;
-  counters.rejectedCount = rejections.length;
+  counters.rejectedCount = rejections.length - counters.duplicateCount;
   if (options.verificationCheckpointOnly) {
     await options.batchState.advance({
       batchId: batch.batchId, stage: "persisting", status: "in_progress", counters,
@@ -859,7 +1004,7 @@ export async function runBoundedSourcing(options: BoundedSourcingRunOptions): Pr
     return {
       batchKey: options.batchKey, batchId: batch.batchId, status: "checkpoint_complete",
       reason: "The email checks finished. No verified leads were kept or uploaded.",
-      stage: "persisting", counters, rejections,
+      stage: "persisting", counters, rejections, held,
     };
   }
   await options.persistence.recordVerification({
@@ -875,6 +1020,6 @@ export async function runBoundedSourcing(options: BoundedSourcingRunOptions): Pr
   });
   return {
     batchKey: options.batchKey, batchId: batch.batchId, status: "complete",
-    stage: "complete", counters, rejections,
+    stage: "complete", counters, rejections, held,
   };
 }

@@ -33,8 +33,8 @@ export const CREDENTIAL_DEFINITIONS = [
     instructions: [
       "In Instantly, create an API V2 key with only: Accounts Read, Create, and Update; Campaigns Read, Create, and Update; Leads Read and Create.",
       "Do not enable All permissions, Email permissions, Delete permissions, billing or order permissions, workspace administration, or unrelated account-management permissions.",
-      "These permissions let Techify check sending addresses, enable mailbox warmup after your approval, prepare a paused campaign, and add approved leads later.",
-      "Creating this key does not give Techify permission to launch a campaign or send email. Those actions require separate approval.",
+      "These permissions let this project check sending addresses, enable mailbox warmup after your approval, prepare a paused campaign, and add approved leads later.",
+      "Creating this key does not give this project permission to launch a campaign or send email. Those actions require separate approval.",
     ],
     validationAvailable: true,
     required: true,

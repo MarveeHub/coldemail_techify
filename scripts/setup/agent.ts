@@ -455,7 +455,7 @@ export async function startOrResumeAgentSetup(options: {
       credentialStatuses: safeCredentialStatuses(state),
       prepareCommand: "npm run credentials:prepare",
       validationCommand: "npm run setup:agent -- credentials",
-      message: "Prepare .env. Give the user the official Instantly, Apify, Inbox Insiders, Railway, and Convex links and point them to Part 3 of the SOP. Ask them to create the accounts, save the Instantly and Apify keys in .env, create the empty Railway project, and leave Convex ready. The Inbox Insiders account and key are needed only to buy new inboxes: users whose own inboxes are already connected to Instantly skip them. Wait for their natural confirmation, then run the masked credential validator yourself.",
+      message: "Prepare .env. Give the user the official Instantly, Apify, Inbox Insiders, Railway, Render, and Convex links and point them to Part 3 of the SOP. The hourly lead search runs on Railway or Render: tell the user to set up one, Railway first, and Render if Railway does not let them create an account. Ask them to create the accounts, save the Instantly and Apify keys in .env, create the empty Railway project or save the Render key, and leave Convex ready, then to tell you which background service they set up. The Inbox Insiders account and key are needed only to buy new inboxes: users whose own inboxes are already connected to Instantly skip them. Wait for their natural confirmation, then run the masked credential validator yourself. If their reply does not say Railway or Render, ask which one before you connect it.",
       // The document was not read. Attach it again once credentials are handled.
       ...(options.documentPath ? { documentDeferred: true as const } : {}),
     };

@@ -244,8 +244,9 @@ describe("the deployed image supports the runtimes sourcing actually uses", () =
  */
 describe("the Railway service settings are declared and documented", () => {
   const cronSchedule = /\*\*Cron Schedule\*\*[^\n]*?`([^`]+)`/;
-  const railwaySection = (sop: string) => {
-    const start = sop.search(/^## Step \d+\. Review the Railway deployment plan$/m);
+  const clientSchedule = /\*\*Schedule\*\*[^\n]*?`([^`]+)`/;
+  const renderSection = (sop: string) => {
+    const start = sop.search(/^## Step \d+\. Approve the background job$/m);
     return start < 0 ? "" : sop.slice(start, sop.indexOf("# PART 5", start));
   };
 
@@ -264,20 +265,24 @@ describe("the Railway service settings are declared and documented", () => {
     expect(documented, "RAILWAY.md names the Cron Schedule to enter").toBeDefined();
     expect(documented!.trim().split(/\s+/)).toHaveLength(5);
     expect(documented).toBe("0 * * * *");
-    expect(cronSchedule.exec(railwaySection(sop))?.[1], "the client is told the same schedule").toBe(documented);
+    expect(clientSchedule.exec(renderSection(sop))?.[1], "the Render client is told the same schedule").toBe(documented);
+    expect(cronSchedule.exec(renderSection(sop))?.[1], "the Railway client is told the same schedule").toBe(documented);
+    expect(await readFile("RENDER.md", "utf8")).toContain(`Schedule \`${documented}\``);
   });
 
-  it("tells both readers to set the restart policy to Never and keep one replica", async () => {
+  it("keeps one firing at a time and no blind restart on both hosts", async () => {
     const railway = await readFile("RAILWAY.md", "utf8");
+    const render = await readFile("RENDER.md", "utf8");
     const sop = await readFile("docs/client-setup.md", "utf8");
-    const sopRailwaySection = railwaySection(sop);
 
     // A restart would re-enter paid work because a schedule fired, which is exactly the
     // blind retry the bounded runtime exists to prevent. Railway's default is On Failure.
-    for (const text of [railway, sopRailwaySection]) {
+    for (const text of [railway, renderSection(sop)]) {
       expect(text).toMatch(/\*\*Restart Policy\*\*[^\n]*\*\*Never\*\*/);
       expect(text).toMatch(/one replica|Replicas[^\n]*1\b/i);
     }
+    // Render cron jobs allow one active run per job and do not retry a finished run.
+    expect(render).toContain("Render never runs two firings of the same cron job at once");
   });
 
   it("declares the safe one-shot settings in Railway IaC", async () => {

@@ -93,6 +93,7 @@ a{color:var(--accent);text-decoration:none;border-bottom:1px solid var(--accent-
 ul,ol{margin:0 0 18px;padding-left:22px}
 li{margin:0 0 8px}
 li::marker{color:var(--accent)}
+li.check{list-style:none;margin-left:-22px}
 ol li::marker{font-family:var(--f-mono);font-size:12px;color:var(--accent)}
 
 /* ── Command blocks ── */
@@ -151,6 +152,13 @@ figure.shot .shot-mark{position:absolute;box-sizing:border-box;border:0;border-r
   outline:3px solid var(--accent);outline-offset:0;
   box-shadow:none;
   pointer-events:none}
+/* Click order: a numbered badge sits just outside the box's top-left corner, so it never covers the control. */
+figure.shot .shot-mark[data-n]::before{content:attr(data-n);position:absolute;left:-13px;top:-13px;
+  width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;
+  font:700 12px/22px system-ui,-apple-system,"Segoe UI",sans-serif;text-align:center;
+  box-shadow:0 0 0 2px #fff}
+  figure.shot .shot-mark[data-side="right"]::before{left:calc(100% + 5px);top:50%;transform:translateY(-50%)}
+  figure.shot .shot-mark[data-side="left"]::before{left:-29px;top:50%;transform:translateY(-50%)}
 figure.shot.pending::before{
   content:"Awaiting capture \00b7  " attr(data-file);
   display:flex;align-items:center;justify-content:center;

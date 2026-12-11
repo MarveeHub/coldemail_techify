@@ -1,7 +1,7 @@
 {
   "name": "cold-email-template",
   "version": "1.0.0",
-  "description": "Private Techify AI template for building safe client-owned cold-email campaigns.",
+  "description": "Private template for building safe client-owned cold-email campaigns.",
   "engines": {
     "node": "24.x"
   },
@@ -12,6 +12,7 @@
     "docs:sop:check": "node scripts/docs/build-sop.ts --check",
     "template:export": "node scripts/export-template.mjs",
     "template:update": "node scripts/update-template.mjs",
+    "convex:deploy": "node scripts/setup/convex/deploy-cli.ts",
     "apify:contracts": "node scripts/apify/audit-contracts.ts",
     "test:setup": "vitest run tests/setup",
     "test:docs": "vitest run tests/docs",
@@ -30,18 +31,11 @@
     "campaign:config": "npm run build:pipeline --silent && node scripts/campaign/config-cli.ts",
     "campaign:infra": "npm run build:pipeline --silent && node --env-file-if-exists=.env scripts/campaign/infra-cli.ts",
     "campaign:sourcing": "npm run build:pipeline --silent && node --env-file-if-exists=.env scripts/campaign/sourcing-cli.ts",
-    "railway:variables": "npm run build:pipeline --silent && node scripts/railway/configure-variables.ts"
-  },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/Techify-AI/Cold-Email-Template.git"
+    "railway:variables": "npm run build:pipeline --silent && node scripts/railway/configure-variables.ts",
+    "render": "npm run build:pipeline --silent && node scripts/render/render-cli.ts"
   },
   "keywords": [],
   "type": "commonjs",
-  "bugs": {
-    "url": "https://github.com/Techify-AI/Cold-Email-Template/issues"
-  },
-  "homepage": "https://github.com/Techify-AI/Cold-Email-Template#readme",
   "devDependencies": {
     "convex": "^1.43.0",
     "convex-test": "^0.0.55",

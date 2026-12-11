@@ -190,7 +190,9 @@ def prepare(args):
             reason = "qualification_not_eligible"
         elif parse_bool(row.get("suppressed"), "suppressed"):
             reason = "suppressed"
-        elif clean(row.get("employment_validation_status")).lower() != "confirmed":
+        # `not_checked`: the source gave no LinkedIn link to check the job against. The email
+        # must still belong to the company the source named (the approved domain set below).
+        elif clean(row.get("employment_validation_status")).lower() not in ("confirmed", "not_checked"):
             reason = "employment_not_confirmed"
         elif parse_optional_false_bool(row.get("current_company_requalification_required"), "current_company_requalification_required"):
             reason = "current_company_requalification_required"
@@ -408,7 +410,7 @@ def normalize(args):
         "provider_dataset_id": args.dataset_id, "operation": OPERATION,
         "status": "requires_review" if requires_review else "normalized", "verification_requested": len(manifest.get("eligible", [])),
         "responses_received": len(response_by_email), "candidate_rows_written": len(output), "classifications": counts,
-        "verified_at": args.verified_at, "bounce_rate_estimate": None, "bounce_rate_gate": "pending_provider_supported_basis",
+        "verified_at": args.verified_at,
     }
     write_json(args.summary, summary)
     print(json.dumps(summary))

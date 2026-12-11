@@ -680,11 +680,11 @@ export function presentSourcingEnvelope(envelope: SourcingEnvelope): string[] {
 /**
  * Plain wording for a refusal, so a client is never handed an internal code.
  *
- * Every refusal maps to the real-world thing that is missing or wrong. Anything
- * unmapped falls back to a truthful "needs setting up" rather than to the code, which
- * keeps an internal identifier out of the conversation even when a case is added later.
+ * Every refusal maps to the real-world thing that is missing or wrong. An unmapped code uses
+ * the refusal's own client wording when the caller has it, and otherwise a plain "needs
+ * setting up", so an internal identifier never reaches the conversation.
  */
-export function explainSourcingEnvelopeError(code: string): string {
+export function explainSourcingEnvelopeError(code: string, ownWording?: string): string {
   const plain: Record<string, string> = {
     sourcing_envelope_missing: "The limits for this campaign's lead search haven't been set up yet.",
     sourcing_envelope_unreadable: "The saved lead-search limits could not be read, so they cannot be trusted.",
@@ -726,9 +726,9 @@ export function explainSourcingEnvelopeError(code: string): string {
     campaign_not_set_up: "This campaign's technical setup has not been completed, so no lead search can run yet.",
     pipeline_environment_mismatch: "This campaign is set up for a different environment than the one running.",
     provider_minimum_charge_not_met: "One step of the search has a per-call limit the service will not accept. The limits need raising and re-approving.",
-    sourcing_local_processor_failed: "The lead search could not process its results. Techify support needs to look at it.",
+    sourcing_local_processor_failed: "The lead search could not process its results. Your coding agent can find out why.",
   };
-  return plain[code]
+  return plain[code] ?? ownWording
     ?? "This campaign's lead search limits still need setting up before they can be approved.";
 }
 
@@ -754,6 +754,13 @@ export function presentSourcingProgress(input: {
   usableLeads: number;
   safeCompanies?: number;
   rejectedCount: number;
+  /** Unsure leads held for the client's decision, one group per reason. */
+  heldGroups?: Array<{ wording: string; count: number }>;
+  heldCount?: number;
+  /** Leads kept although their job could not be confirmed. */
+  jobNotChecked?: number;
+  /** Fit leads this batch had no room to check; the next run checks them first. */
+  waiting?: number;
   approvedTotalUsd: number;
   usedUsd: number;
 }): string[] {
@@ -766,8 +773,21 @@ export function presentSourcingProgress(input: {
   if (input.safeCompanies !== undefined) {
     lines.push(`Distinct companies with a safe contact in this batch: ${input.safeCompanies.toLocaleString("en-US")}`);
   }
+  if ((input.jobNotChecked ?? 0) > 0) {
+    lines.push(`Kept with their job not confirmed: ${(input.jobNotChecked ?? 0).toLocaleString("en-US")}`);
+  }
+  if ((input.waiting ?? 0) > 0) {
+    lines.push(`Fit, waiting for their checks in the next run: ${(input.waiting ?? 0).toLocaleString("en-US")}`);
+  }
   if (input.rejectedCount > 0) {
     lines.push(`Not a fit this time: ${input.rejectedCount.toLocaleString("en-US")}`);
+  }
+  if ((input.heldCount ?? 0) > 0) {
+    lines.push(`Unsure, held for your decision: ${(input.heldCount ?? 0).toLocaleString("en-US")}`);
+    for (const group of input.heldGroups ?? []) {
+      lines.push(`- ${group.count.toLocaleString("en-US")}: ${group.wording}`);
+    }
+    lines.push("Include or leave out each group. Your choice also applies to later leads.");
   }
   lines.push("");
   const remaining = Math.max(0, input.approvedTotalUsd - input.usedUsd);
@@ -781,7 +801,7 @@ export function presentSourcingProgress(input: {
   } else if (input.status === "stopped") {
     lines.push(input.reason ?? "The search stopped within your approved limits.");
   } else {
-    lines.push("The search hit a problem and stopped. Techify support needs to look at it.");
+    lines.push("The search hit a problem and stopped. Your coding agent can find out why.");
   }
   lines.push("");
   lines.push("Nothing has been uploaded to your sending tool and no email has been sent.");

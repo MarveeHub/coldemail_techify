@@ -53,6 +53,7 @@ export type ScheduledSourcingDependencies = {
     campaign: string;
     environment: ScheduledSourcingEnvironment;
     batchNumber: "next";
+    leads?: { kind: "held" };
   }) => Promise<BoundedSourcingCommandResult>;
   runUpload: (options: { campaign: string; environment: ScheduledSourcingEnvironment }) =>
     Promise<{ selected: number; uploaded: number; alreadyUploaded: number; needsReview: number; mayHaveMore: boolean }>;
@@ -118,7 +119,15 @@ export async function runScheduledSourcingIteration(
   try {
     let outcome: ScheduledSourcingOutcome;
     try {
-      const result = await runtime.runSourcing({ campaign, environment, batchNumber: "next" });
+      // Unsure leads the client has decided on go first: they are already found, so they
+      // cost only their checks. With none waiting, the firing runs the next search batch.
+      let result: BoundedSourcingCommandResult;
+      try {
+        result = await runtime.runSourcing({ campaign, environment, batchNumber: "next", leads: { kind: "held" } });
+      } catch (error) {
+        if (safeFailureCode(error) !== "held_nothing_to_release") throw error;
+        result = await runtime.runSourcing({ campaign, environment, batchNumber: "next" });
+      }
       outcome = scheduledSourcingOutcome(result);
     } catch (error) {
       const code = safeFailureCode(error);

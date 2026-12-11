@@ -1567,7 +1567,7 @@ describe("the real reason is kept where Techify can read it", () => {
     // The client gets a sentence they can act on, and none of the machinery behind it.
     expect(io.shownText()).not.toContain("UnexpectedAuthHeaderFormat");
     expect(io.shownText()).not.toContain("api.convex.dev");
-    expect(io.shownText()).toContain("The details have been saved for Techify.");
+    expect(io.shownText()).toContain("The details have been saved for your coding agent.");
   });
 
   it("keeps a key or a token out of the log, which outlives the run", async () => {
@@ -1810,7 +1810,7 @@ describe("a failure explains itself without emptying the log", () => {
   it("summarises a readable report and admits when one is unreadable", async () => {
     const good = { exitCode: 0, stdout: await realFunctionSpec(), stderr: "" };
     expect(describeVerification(good, ["pipeline:start"]))
-      .toContain("the deployment exposes 64 functions");
+      .toContain("the deployment exposes 66 functions");
     expect(describeVerification(good, ["pipeline:start"])).toContain("missing: pipeline:start");
 
     const unreadable = { exitCode: 0, stdout: "not json", stderr: "" };

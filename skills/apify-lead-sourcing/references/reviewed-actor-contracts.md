@@ -2,7 +2,7 @@
 
 Reviewed against Apify's public Actor and immutable-build metadata on 2026-09-23. The machine-readable fingerprints are in `pipeline/src/reviewed-apify-contracts.json`. The complete CodeCrafter enum snapshot is in `pipeline/src/reviewed-code-crafter-enums.json`.
 
-Run `npm run apify:contracts` before approving paid sourcing. It reads public metadata only. It does not use a client token, start an Actor, or spend money. It checks every Actor in this file. Any change to the pinned build, its input or output schema, the permission level, or the price blocks execution for Techify review. So does a pinned build that no longer exists. A newer build from the Actor's author is only a note: runs always use the pinned build, so it changes nothing until Techify reviews it and moves the pin. It also lists any Actor a campaign names that is not reviewed here; the pipeline will not run those. It never updates a pin automatically.
+Run `npm run apify:contracts` before approving paid sourcing. It reads public metadata only. It does not use a client token, start an Actor, or spend money. It checks every Actor in this file. Any change to the pinned build, its input or output schema, the permission level, or the price stops paid runs until the agent reviews it. So does a pinned build that no longer exists. Run `npm run apify:contracts -- --print` to see the current contract, adapt the code if needed, explain the change to the client, and save it with `npm run apify:contracts -- --accept`. A price change needs the client's agreement and a new search approval. A newer build from the Actor's author is only a note: runs always use the pinned build, so it changes nothing until the agent moves the pin. It also lists any Actor a campaign names that is not reviewed here; the pipeline will not run those. It never updates a pin automatically.
 
 ## CodeCrafter Leads Finder
 
@@ -19,7 +19,7 @@ Run `npm run apify:contracts` before approving paid sourcing. It reads public me
 - Actor: `harvestapi/linkedin-profile-scraper`
 - Pinned and reviewed build: `0.0.135` / `e4ZOkNXYXUbMX2OSY`
 - Permission: limited permissions.
-- Pricing: `$0.004` per profile in `Profile details no email ($4 per 1k)` mode, or `$0.01` per profile in `Profile details + email search ($10 per 1k)` mode. The email-search stage has its own approval and cost cap; the cheaper mode never silently changes to the expensive one.
+- Pricing: in `Profile details no email ($4 per 1k)` mode, the price per profile depends on the Apify plan since 2026-10-27: `$0.004` on Free and Bronze, `$0.0036` on Silver, `$0.0032` on Gold, `$0.0026` on Platinum, `$0.0022` on Diamond. Cost limits use `$0.004`, the highest. Each run reports one flat price for the account's plan, which the bill check reads. In `Profile details + email search ($10 per 1k)` mode it is `$0.01` per profile in `Profile details + email search ($10 per 1k)` mode. The email-search stage has its own approval and cost cap; the cheaper mode never silently changes to the expensive one.
 - Runtime input: `urls` plus the exact `profileScraperMode` literal for the selected stage. Other accepted input methods are not used.
 - Output policy: this build publishes no machine-readable dataset schema. The local processor fails closed around person identity, LinkedIn URL, current positions, company identity, and company websites. The email-search stage rechecks current employment, accepts only one valid, deliverable, non-free, non-catch-all address on the confirmed company domain, and routes ambiguity to review. The Actor's email verdict is never final verification.
 - API versus Console: both accept the same input schema. The product sends a bounded URL list through the API and separately verifies the returned run identity.
@@ -36,8 +36,8 @@ Run `npm run apify:contracts` before approving paid sourcing. It reads public me
 
 ## Human and agent responsibilities
 
-- Techify reviews and deliberately updates contract snapshots when public metadata changes.
-- The coding agent runs the read-only audit and stops on drift. A newer-build note is not drift.
+- The agent reviews drift, adapts the code if needed, and updates the snapshots with `--accept` and this file.
+- The coding agent runs the read-only audit before paid runs. A newer-build note is not drift.
 - The client approves CodeCrafter's and Million Verifier's full permissions in Apify Console and separately approves each paid proof or sourcing envelope.
 - No contract review authorizes lead upload, campaign activation, or email sending.
 

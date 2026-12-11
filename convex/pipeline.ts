@@ -1,6 +1,6 @@
 import { mutation, query } from "./_generated/server";
 import { internal } from "./_generated/api";
-import { candidateInput as sourcedCandidate } from "./leads";
+import { candidateInput as sourcedCandidate, linkedinProfileKey } from "./leads";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { v } from "convex/values";
@@ -1255,10 +1255,13 @@ export const openSourcingBatch = mutation({
   args: {
     serviceToken: v.string(), runId: v.id("pipelineRuns"), environment, lockToken: v.string(),
     batchKey: v.string(), requestedCandidateCap: v.number(),
+    providedSourceKeys: v.optional(v.array(v.string())),
   },
   handler: async (ctx, args) => {
     requireServiceToken(args.serviceToken);
     const run = await requireOwnedRun(ctx, args);
+    if ((args.providedSourceKeys?.length ?? 0) > 1000) throw new Error("too many provided leads for one batch");
+    const providedSourceKeys = args.providedSourceKeys?.map((key) => normalizedText(key, "sourceKey", 500));
     const campaign = await ctx.db.get(run.campaignId);
     if (!campaign || campaign.environment !== args.environment) throw new Error("campaign environment mismatch");
     const envelopeSha256 = campaign.sourcingEnvelopeSha256;
@@ -1275,7 +1278,8 @@ export const openSourcingBatch = mutation({
         throw new Error("this sourcing batch belongs to a different approved envelope");
       }
       return { batchId: existing._id, reattached: true as const, stage: existing.stage,
-        status: existing.status, requestedCandidateCap: existing.requestedCandidateCap };
+        status: existing.status, requestedCandidateCap: existing.requestedCandidateCap,
+        providedSourceKeys: existing.providedSourceKeys ?? null };
     }
     const now = Date.now();
     const batchId = await ctx.db.insert("sourcingBatches", {
@@ -1283,6 +1287,7 @@ export const openSourcingBatch = mutation({
       sourcingEnvelopeSha256: envelopeSha256, batchKey,
       stage: "sourcing", status: "in_progress",
       requestedCandidateCap: args.requestedCandidateCap,
+      ...(providedSourceKeys === undefined ? {} : { providedSourceKeys }),
       createdAt: now, updatedAt: now,
     });
     await insertAuditEvent(ctx, {
@@ -1290,7 +1295,8 @@ export const openSourcingBatch = mutation({
       previousState: "none", resultingState: "sourcing",
     });
     return { batchId, reattached: false as const, stage: "sourcing" as const,
-      status: "in_progress" as const, requestedCandidateCap: args.requestedCandidateCap };
+      status: "in_progress" as const, requestedCandidateCap: args.requestedCandidateCap,
+      providedSourceKeys: providedSourceKeys ?? null };
   },
 });
 
@@ -1314,6 +1320,8 @@ export const advanceSourcingBatch = mutation({
       verifiedCount: v.optional(v.number()), rejectedCount: v.optional(v.number()),
       safeCompanyCount: v.optional(v.number()),
       persistedCount: v.optional(v.number()),
+      heldCount: v.optional(v.number()), jobNotCheckedCount: v.optional(v.number()),
+      waitingCount: v.optional(v.number()),
     })),
     stoppedReason: v.optional(v.string()),
   },
@@ -1367,6 +1375,9 @@ export const getSourcingBatch = query({
       enrichedCount: batch.enrichedCount ?? 0, verifiedCount: batch.verifiedCount ?? 0,
       safeCompanyCount: batch.safeCompanyCount ?? 0,
       rejectedCount: batch.rejectedCount ?? 0, persistedCount: batch.persistedCount ?? 0,
+      heldCount: batch.heldCount ?? 0, jobNotCheckedCount: batch.jobNotCheckedCount ?? 0,
+      waitingCount: batch.waitingCount ?? 0,
+      providedSourceKeys: batch.providedSourceKeys ?? null,
       stoppedReason: batch.stoppedReason ?? null,
     };
   },
@@ -1417,6 +1428,7 @@ export const applySourcingQualification = mutation({
     updates: v.array(v.object({
       candidateId: v.id("leadCandidates"), status: qualificationStatus,
       reason: v.optional(v.string()), normalizedCompanyName: v.optional(v.string()),
+      codes: v.optional(v.array(v.string())),
       // Only policy provenance, and only for a do-not-contact verdict the reviewed
       // qualification produced. Sourcing can never assert a manual or legal suppression.
       suppression: v.optional(v.object({ sourceKey: v.string(), createdAt: v.number() })),
@@ -1440,6 +1452,7 @@ export const applySourcingQualification = mutation({
         candidateId: update.candidateId, status: update.status,
         ...(update.reason === undefined ? {} : { reason: update.reason }),
         ...(update.normalizedCompanyName === undefined ? {} : { normalizedCompanyName: update.normalizedCompanyName }),
+        ...(update.codes === undefined ? {} : { codes: update.codes }),
         ...(update.suppression === undefined ? {} : {
           suppression: {
             reason: "policy" as const,
@@ -1486,7 +1499,7 @@ export const ingestSourcingVerifications = mutation({
       candidateId: v.id("leadCandidates"), email: v.string(), classification: verificationStatus,
       providerStatusRaw: v.string(), verifiedAt: v.number(),
       firstName: v.optional(v.string()), firstNameTrusted: v.optional(v.boolean()),
-      evidenceJson: v.optional(v.string()), bounceRateEstimate: v.optional(v.number()),
+      evidenceJson: v.optional(v.string()),
     })),
   },
   handler: async (ctx, args): Promise<{ ingested: number; leadsInserted: number }> => {
@@ -1509,6 +1522,127 @@ export const ingestSourcingVerifications = mutation({
  * Read back rather than assumed: a later stage keys on these, so a candidate that did not
  * actually store is absent here instead of being carried forward as if it had.
  */
+/**
+ * People already in the campaign under another source key: the same LinkedIn profile or the
+ * same work email reached through an earlier search or another imported file.
+ */
+export const findSourcedPeople = query({
+  args: {
+    serviceToken: v.string(), runId: v.id("pipelineRuns"), environment, lockToken: v.string(),
+    linkedinUrls: v.array(v.string()), emails: v.array(v.string()),
+  },
+  handler: async (ctx, args) => {
+    requireServiceToken(args.serviceToken);
+    const run = await requireOwnedRun(ctx, args);
+    if (args.linkedinUrls.length > 500 || args.emails.length > 500) throw new Error("too many people requested");
+    const found: Array<{ sourceKey: string; linkedinUrl?: string; email?: string }> = [];
+    for (const raw of args.linkedinUrls) {
+      const key = linkedinProfileKey(raw);
+      if (!key) continue;
+      const match = await ctx.db.query("leadCandidates")
+        .withIndex("by_campaign_linkedin", (q) => q.eq("campaignId", run.campaignId).eq("normalizedLinkedin", key))
+        .first();
+      if (match) found.push({ sourceKey: match.sourceKey, linkedinUrl: raw });
+    }
+    for (const raw of args.emails) {
+      const email = raw.trim().toLowerCase();
+      if (!email) continue;
+      const match = await ctx.db.query("leadCandidates")
+        .withIndex("by_campaign_normalized_email", (q) => q.eq("campaignId", run.campaignId).eq("normalizedEmail", email))
+        .first();
+      if (match) found.push({ sourceKey: match.sourceKey, email: raw });
+    }
+    return found;
+  },
+});
+
+/**
+ * Unsure leads held for the client's decision, with what is needed to group them and to
+ * release them later without a new search. Read-only, so it needs no run lock.
+ */
+export const listHeldCandidates = query({
+  args: {
+    serviceToken: v.string(), campaignSlug: v.string(), environment,
+    /** Named leads in any state, for a released batch resuming; otherwise every saved lead to release. */
+    sourceKeys: v.optional(v.array(v.string())),
+    /** Reports whether a batch under this approval is still open. */
+    envelopeSha256: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    requireServiceToken(args.serviceToken);
+    const slug = normalizedSlug(args.campaignSlug);
+    const campaign = await ctx.db.query("campaigns")
+      .withIndex("by_environment_slug", (q) => q.eq("environment", args.environment).eq("slug", slug))
+      .unique();
+    if (!campaign) return { candidates: [], openBatch: false };
+    let candidates: Doc<"leadCandidates">[];
+    if (args.sourceKeys !== undefined) {
+      if (args.sourceKeys.length > 1000) throw new Error("too many source keys requested");
+      candidates = [];
+      for (const raw of args.sourceKeys) {
+        const sourceKey = normalizedText(raw, "sourceKey", 500);
+        const candidate = await ctx.db.query("leadCandidates")
+          .withIndex("by_campaign_source_key", (q) => q.eq("campaignId", campaign._id).eq("sourceKey", sourceKey))
+          .unique();
+        if (candidate) candidates.push(candidate);
+      }
+    } else {
+      candidates = await ctx.db.query("leadCandidates")
+        .withIndex("by_campaign_qualification", (q) =>
+          q.eq("campaignId", campaign._id).eq("qualificationStatus", "insufficient_evidence"))
+        .take(2000);
+      // Fit leads a batch had no room to check: saved, never sent to the job check.
+      for (const status of ["qualified", "qualified_cui_unknown"] as const) {
+        const fit = await ctx.db.query("leadCandidates")
+          .withIndex("by_campaign_qualification", (q) => q.eq("campaignId", campaign._id).eq("qualificationStatus", status))
+          .take(2000);
+        candidates.push(...fit.filter((candidate) => candidate.employmentValidationStatus === "pending" && !candidate.suppressed));
+      }
+    }
+    const openBatch = args.envelopeSha256 === undefined ? false : (await ctx.db.query("sourcingBatches")
+      .withIndex("by_campaign_envelope_status", (q) => q.eq("campaignId", campaign._id)
+        .eq("sourcingEnvelopeSha256", args.envelopeSha256 as string).eq("status", "in_progress"))
+      .first()) !== null;
+    return { openBatch, candidates: candidates.map((candidate) => ({
+      candidateId: candidate._id,
+      sourceKey: candidate.sourceKey,
+      codes: candidate.qualificationCodes ?? [],
+      reason: candidate.qualificationReason ?? "",
+      // Leads saved before rows were kept are rebuilt from their stored fields. Those fields
+      // leave out some facts, so the caller reads such a lead's search results again first.
+      sourceRowJson: candidate.sourceRowJson ?? JSON.stringify(storedCandidateRow(candidate)),
+      rowSaved: candidate.sourceRowJson !== undefined,
+      apifyRunId: candidate.apifyRunId, apifyDatasetId: candidate.apifyDatasetId,
+      waiting: candidate.qualificationStatus !== "insufficient_evidence",
+    })) };
+  },
+});
+
+/** A normalized source row rebuilt from a candidate's stored fields. */
+function storedCandidateRow(candidate: Doc<"leadCandidates">): Record<string, string> {
+  const text = (value: string | number | undefined) => value === undefined ? "" : String(value);
+  return {
+    source: candidate.source, source_key: candidate.sourceKey, source_id: candidate.sourceId,
+    email: text(candidate.normalizedEmail ?? candidate.email),
+    first_name: text(candidate.firstName), last_name: text(candidate.lastName),
+    job_title: text(candidate.jobTitle), linkedin_url: text(candidate.linkedinUrl),
+    company_name: text(candidate.companyName), company_domain: text(candidate.companyDomain),
+    city: text(candidate.city), region: text(candidate.region), country: text(candidate.country),
+    company_employee_count_raw: text(candidate.companyEmployeeCountRaw),
+    company_employee_count_min: text(candidate.companyEmployeeCountMin),
+    company_employee_count_max: text(candidate.companyEmployeeCountMax),
+    company_revenue_raw: text(candidate.companyRevenueRaw),
+    company_revenue_usd_min: text(candidate.companyRevenueUsdMin),
+    company_revenue_usd_max: text(candidate.companyRevenueUsdMax),
+    naics_code: text(candidate.naicsCode), sam_uei: text(candidate.samUei),
+    defense_exposure_evidence: text(candidate.defenseExposureEvidence),
+    defense_exposure_source_url: text(candidate.defenseExposureSourceUrl),
+    cui_status: text(candidate.cuiStatus ?? "unknown"), cui_evidence: text(candidate.cuiEvidence),
+    cui_source_url: text(candidate.cuiSourceUrl), intent_signals: text(candidate.intentSignals),
+    evidence_observed_at: text(candidate.evidenceObservedAt),
+  };
+}
+
 export const listSourcedCandidateIds = query({
   args: {
     serviceToken: v.string(), runId: v.id("pipelineRuns"), environment, lockToken: v.string(),
