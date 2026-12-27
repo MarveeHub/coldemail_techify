@@ -28,7 +28,7 @@ export const EDITABLE_QUESTIONNAIRE_FIELDS: readonly EditableQuestionnaireField[
   { id: "website", label: "Website", questionIds: ["website"] },
   { id: "sender_name", label: "Sender name", questionIds: ["senderFullName"] },
   { id: "sender_title", label: "Sender job title", questionIds: ["senderRole"] },
-  { id: "offer", label: "Offer", questionIds: ["offerDescription"] },
+  { id: "offer", label: "Offer", questionIds: ["offerDescription", "deliveryModel"] },
   { id: "customer_outcome", label: "Customer outcome", questionIds: ["primaryOutcome"] },
   { id: "cta", label: "Next step", questionIds: ["desiredCta"] },
   { id: "target_geography", label: "Target location", questionIds: ["targetRegions"] },

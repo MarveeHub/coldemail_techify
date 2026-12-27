@@ -275,6 +275,26 @@ export function interpretRevenuePreferenceText(rawAnswer: string): NaturalLangua
   const numeric = removeNumericGroupingSpaces(raw);
   const range = numeric.match(/\$?\s*([\d,.]+)\s*([kmb])?\s*(?:-|–|—|to)\s*\$?\s*([\d,.]+)\s*([kmb])?/i);
   const under = numeric.match(/\b(?:under|below|up to|less than)\s*\$?\s*([\d,.]+)\s*([kmb])?/i);
+  // An open-ended floor ("over $500K", ">500K", "$500K+") is a minimum with no maximum.
+  const over = range || under ? null
+    : numeric.match(/(?:\b(?:over|above|more than|greater than|at least|minimum(?: of)?)|>=?)\s*\$?\s*([\d,.]+)\s*([kmb])?/i)
+      ?? numeric.match(/\$?\s*([\d,.]+)\s*([kmb])?\s*\+/i);
+  if (over) {
+    const boundary: BoundaryStyle = /\b(?:strict|hard)\b/i.test(raw) ? "hard" : "approximate";
+    const minimum = expandedMoney(over[1], over[2]);
+    if (!over[2] && minimum < 1_000) {
+      return { rawAnswer: raw, values: {}, facts: [{ label: "Yearly revenue", status: "ambiguous" }], needsFollowUp: ["Yearly revenue"] };
+    }
+    return {
+      rawAnswer: raw,
+      values: { revenueRelevant: true, revenueMinimumUsd: minimum, revenueBoundary: boundary },
+      facts: [
+        { label: "Yearly revenue", status: "confirmed", displayValue: `${minimum} or more` },
+        { label: "How closely to follow it", status: "confirmed", displayValue: boundary },
+      ],
+      needsFollowUp: [],
+    };
+  }
   if (!range && !under) return { rawAnswer: raw, values: {}, facts: [{ label: "Yearly revenue", status: "ambiguous" }], needsFollowUp: ["Yearly revenue"] };
   const boundary: BoundaryStyle = /\b(?:strict|hard)\b/i.test(raw) ? "hard" : "approximate";
   let leftSuffix = range?.[2];

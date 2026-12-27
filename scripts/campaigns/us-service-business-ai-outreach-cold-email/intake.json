@@ -1,0 +1,524 @@
+{
+  "schema_version": 2,
+  "campaign_slug": "us-service-business-ai-outreach-cold-email",
+  "generated_at": "2026-12-27T06:29:55.565Z",
+  "business_identity": {
+    "public_brand_name": "ThirdPower AI",
+    "website": "https://thirdpowerai.us",
+    "sender_full_name": "Emory Brown",
+    "sender_role": "Founder",
+    "prohibited_external_identities": [
+      "KORTYX"
+    ]
+  },
+  "offer": {
+    "description": "Custom AI automation solutions for service businesses, combined with hands-on business consulting expertise. ThirdPower AI works with each client to understand their goals and strategy, identifies their key pain point, then designs, configures and runs the right mix of AI voice agents, AI agents, workflow automation, reporting and growth services to eliminate it.",
+    "primary_outcome": "The business's key pain point is eliminated (such as missed leads, slow response or admin overload), so the team gets time back and the business grows in line with its goals and strategy.",
+    "delivery_model": "Custom-built, set up and run for the client, live within 30 days.",
+    "desired_cta": "Book a strategy call"
+  },
+  "target_companies": {
+    "regions": [
+      "United States"
+    ],
+    "company_types": [
+      "Law offices",
+      "Private medical practices",
+      "Cosmetic dentists",
+      "Medical spas",
+      "Fertility clinics",
+      "Real estate",
+      "Estate planners",
+      "Funeral services"
+    ],
+    "classification_codes": [],
+    "employee_size": {
+      "minimum": 2,
+      "maximum": null,
+      "boundary": "hard"
+    },
+    "annual_revenue_usd": {
+      "minimum": 500000,
+      "maximum": null,
+      "boundary": "approximate"
+    },
+    "exclusions": [
+      "Large companies and enterprise-size organizations (including national chains and hospital systems), which are likely to already have an enterprise solution in place"
+    ]
+  },
+  "buyer_roles": {
+    "categories": [
+      "Owner",
+      "Co-Owner",
+      "Founder",
+      "Co-Founder",
+      "CEO",
+      "President",
+      "Managing Partner",
+      "Partner",
+      "Practice Owner",
+      "Medical Director",
+      "Physician Owner",
+      "Broker/Owner",
+      "Managing Broker",
+      "Funeral Director/Owner",
+      "Practice Manager",
+      "Office Manager",
+      "Operations Manager",
+      "Director of Operations",
+      "COO"
+    ],
+    "acceptable_title_variants": [],
+    "excluded_roles": []
+  },
+  "qualification": {
+    "conditions": [
+      {
+        "condition": "Must take appointments by phone or email",
+        "unknown_evidence_policy": "hold"
+      },
+      {
+        "condition": "Does not use an AI receptionist",
+        "unknown_evidence_policy": "hold"
+      }
+    ]
+  },
+  "contact_policy": {
+    "multiple_contacts_per_company": true,
+    "exclusions": [],
+    "prior_contact_policy": "suppress",
+    "personal_or_free_email_allowed": false
+  },
+  "claims": {
+    "approved": [
+      {
+        "claim": "Founder Emory Brown has 20+ years of experience supporting Exelon/Pepco, Verizon and SiriusXM, with a degree in Economics from Duke and a master's in Engineering & Technology Management from Penn.",
+        "source": "https://thirdpowerai.us/about"
+      },
+      {
+        "claim": "Clients go live within 30 days; ThirdPower AI configures and operates the solution for the client (concierge implementation, not self-serve software).",
+        "source": null
+      },
+      {
+        "claim": "SOC 2-ready controls, HIPAA-aware workflows, and no model training on client data.",
+        "source": "https://thirdpowerai.us/"
+      }
+    ],
+    "pending": [],
+    "prohibited": [
+      "Any client results or performance numbers (no results yet), including: 98% inbound response rate, 3x more qualified bookings, 60% less admin time, $250K average revenue recovered",
+      "Industry-specific results: law offices $250K+ recovered, cosmetic dentists 3x consult bookings, medical spas 70% booking lift"
+    ]
+  },
+  "personalization": {
+    "mode": "category_level",
+    "provenance_required": false,
+    "fallback": "When bookings come in by phone and email, every missed call or slow reply can send a client elsewhere, and scheduling, follow-ups and intake quietly eat up hours each week.",
+    "eligibility_gate": false
+  },
+  "outreach": {
+    "campaign_name": "US Service Business AI Outreach Cold Email",
+    "sequence_steps": [
+      {
+        "position": 1,
+        "purpose": "Intro: name the problem (missed calls, slow replies, admin overload) and ask for a strategy call.",
+        "delay_days": 0
+      },
+      {
+        "position": 2,
+        "purpose": "Value: show how a custom solution fits their goals, using the founder background as credibility.",
+        "delay_days": 3
+      },
+      {
+        "position": 3,
+        "purpose": "Different angle: live within 30 days and fully done for them.",
+        "delay_days": 4
+      },
+      {
+        "position": 4,
+        "purpose": "Short break-up: a polite last note that leaves the door open.",
+        "delay_days": 5
+      }
+    ],
+    "timezone": "America/Chicago",
+    "sending_weekdays": [
+      "Monday",
+      "Tuesday",
+      "Wednesday",
+      "Thursday",
+      "Friday"
+    ],
+    "sending_window": {
+      "start": "09:00",
+      "end": "17:00"
+    },
+    "ab_testing": false,
+    "stop_on_reply": true,
+    "automatic_winner_selection_authorized": false,
+    "tracking_authorized": false,
+    "lead_upload_authorized": false,
+    "campaign_activation_authorized": false,
+    "sending_authorized": false
+  },
+  "infrastructure_planning": {
+    "expected_monthly_volume": 2000,
+    "existing_infrastructure_status": "not_confirmed",
+    "existing_sending_domains": [],
+    "existing_mailbox_count": null,
+    "budget": {
+      "amount": 40,
+      "currency": "USD"
+    },
+    "desired_launch_window": null,
+    "planning_only": true,
+    "spending_authorized": false,
+    "purchasing_authorized": false
+  },
+  "client_context": {
+    "raw_answers": [
+      {
+        "screen_id": "public_identity",
+        "answer": "my business url is https://thirdpowerai.us / ThirdPower AI",
+        "captured_at": "2026-12-15T05:22:58.062Z",
+        "source": "direct"
+      },
+      {
+        "screen_id": "sender_identity",
+        "answer": "Emory Brown, Founder",
+        "captured_at": "2026-12-15T05:23:23.157Z",
+        "source": "direct"
+      },
+      {
+        "screen_id": "offer",
+        "answer": "I want to sell solutions that eliminate their businesses key pain point / custom solutions based on their goals and strategy / and my business consultative expertise",
+        "captured_at": "2026-12-15T05:28:58.936Z",
+        "source": "direct"
+      },
+      {
+        "screen_id": "cta",
+        "answer": "book a strategy call",
+        "captured_at": "2026-12-15T05:29:49.821Z",
+        "source": "direct"
+      },
+      {
+        "screen_id": "target_market",
+        "answer": "people in businesses in these industtries generating >500K who want to scale / United states, no upper employee limit / it can be 2 employees to no limit",
+        "captured_at": "2026-12-17T17:50:52.825Z",
+        "source": "direct"
+      },
+      {
+        "screen_id": "revenue_relevance",
+        "answer": "people in businesses in these industtries generating >500K who want to scale",
+        "captured_at": "2026-12-17T17:51:01.279Z",
+        "source": "direct"
+      },
+      {
+        "screen_id": "revenue_target",
+        "answer": "generating >500K / rough guide",
+        "captured_at": "2026-12-17T17:58:25.734Z",
+        "source": "direct"
+      },
+      {
+        "screen_id": "company_exclusions",
+        "answer": "targeting small medium sized businesses first as they are less likely to have an enterprise solution in place / exclude large companies",
+        "captured_at": "2026-12-17T18:00:59.453Z",
+        "source": "direct"
+      },
+      {
+        "screen_id": "buyers",
+        "answer": "whatever makes sense / both (owners and decision-makers, and operations leaders)",
+        "captured_at": "2026-12-17T18:01:56.706Z",
+        "source": "direct"
+      },
+      {
+        "screen_id": "qualification",
+        "answer": "must take appointments by phone or email and do not use an AI receptionist / hold them",
+        "captured_at": "2026-12-20T19:11:31.147Z",
+        "source": "direct"
+      },
+      {
+        "screen_id": "contact_policy",
+        "answer": "yes",
+        "captured_at": "2026-12-20T19:58:23.299Z",
+        "source": "direct"
+      },
+      {
+        "screen_id": "claims",
+        "answer": "1,4,5 no results yet",
+        "captured_at": "2026-12-27T05:15:51.680Z",
+        "source": "direct"
+      },
+      {
+        "screen_id": "edit:proof",
+        "answer": "1,4,5 no results yet / lets say 30 days / not 2 weeks / yes",
+        "captured_at": "2026-12-27T05:17:10.598Z",
+        "source": "direct"
+      },
+      {
+        "screen_id": "personalization_mode",
+        "answer": "2",
+        "captured_at": "2026-12-27T05:18:00.113Z",
+        "source": "direct"
+      },
+      {
+        "screen_id": "personalization_details",
+        "answer": "a mix (of: missed calls or slow replies lose clients; hours lost to scheduling, follow-ups and intake; first to respond wins the appointment)",
+        "captured_at": "2026-12-27T05:18:57.418Z",
+        "source": "direct"
+      },
+      {
+        "screen_id": "campaign_identity",
+        "answer": "US Service Business AI Outreach Cold E / yes, Cold Email",
+        "captured_at": "2026-12-27T05:20:10.207Z",
+        "source": "direct"
+      },
+      {
+        "screen_id": "sequence",
+        "answer": "use this (4 emails: day 0 intro, +3 days value, +4 days different angle, +5 days break-up)",
+        "captured_at": "2026-12-27T05:20:57.488Z",
+        "source": "direct"
+      },
+      {
+        "screen_id": "ab_testing",
+        "answer": "one wording for now",
+        "captured_at": "2026-12-27T05:22:17.765Z",
+        "source": "direct"
+      },
+      {
+        "screen_id": "schedule",
+        "answer": "use that (Monday-Friday, 9:00 AM-5:00 PM Central Time)",
+        "captured_at": "2026-12-27T05:22:43.884Z",
+        "source": "direct"
+      },
+      {
+        "screen_id": "volume_and_launch",
+        "answer": "2000 a month",
+        "captured_at": "2026-12-27T05:24:28.157Z",
+        "source": "direct"
+      },
+      {
+        "screen_id": "existing_infrastructure",
+        "answer": "not sure",
+        "captured_at": "2026-12-27T05:25:24.631Z",
+        "source": "direct"
+      },
+      {
+        "screen_id": "infrastructure_budget",
+        "answer": "30 / 40",
+        "captured_at": "2026-12-27T05:26:54.438Z",
+        "source": "direct"
+      },
+      {
+        "screen_id": "advanced_details",
+        "answer": "Third Power AI (stick to the ThirdPower AI brand only, do not mention KORTYX)",
+        "captured_at": "2026-12-27T05:27:51.017Z",
+        "source": "direct"
+      },
+      {
+        "screen_id": "edit:proof",
+        "answer": "1,4,5 no results yet / lets say 30 days / not 2 weeks / yes",
+        "captured_at": "2026-12-27T05:28:16.019Z",
+        "source": "direct"
+      },
+      {
+        "screen_id": "edit:offer",
+        "answer": "add the delivery line",
+        "captured_at": "2026-12-27T06:29:54.146Z",
+        "source": "direct"
+      }
+    ],
+    "documents": [],
+    "field_resolutions": [
+      {
+        "field_id": "publicBrandName",
+        "status": "confirmed",
+        "source": "direct"
+      },
+      {
+        "field_id": "website",
+        "status": "confirmed",
+        "source": "direct"
+      },
+      {
+        "field_id": "senderFullName",
+        "status": "confirmed",
+        "source": "direct"
+      },
+      {
+        "field_id": "senderRole",
+        "status": "confirmed",
+        "source": "direct"
+      },
+      {
+        "field_id": "primaryOutcome",
+        "status": "confirmed",
+        "source": "direct"
+      },
+      {
+        "field_id": "desiredCta",
+        "status": "confirmed",
+        "source": "direct"
+      },
+      {
+        "field_id": "targetRegions",
+        "status": "confirmed",
+        "source": "direct"
+      },
+      {
+        "field_id": "targetCompanyTypes",
+        "status": "confirmed",
+        "source": "direct"
+      },
+      {
+        "field_id": "employeePreference",
+        "status": "confirmed",
+        "source": "direct"
+      },
+      {
+        "field_id": "employeeMinimum",
+        "status": "confirmed",
+        "source": "direct"
+      },
+      {
+        "field_id": "employeeBoundary",
+        "status": "confirmed",
+        "source": "direct"
+      },
+      {
+        "field_id": "revenueRelevant",
+        "status": "confirmed",
+        "source": "direct"
+      },
+      {
+        "field_id": "revenueMinimumUsd",
+        "status": "confirmed",
+        "source": "direct"
+      },
+      {
+        "field_id": "revenueBoundary",
+        "status": "confirmed",
+        "source": "direct"
+      },
+      {
+        "field_id": "companyExclusions",
+        "status": "confirmed",
+        "source": "direct"
+      },
+      {
+        "field_id": "buyerRoleCategories",
+        "status": "confirmed",
+        "source": "direct"
+      },
+      {
+        "field_id": "qualificationConditions",
+        "status": "confirmed",
+        "source": "direct"
+      },
+      {
+        "field_id": "multipleContactsPerCompany",
+        "status": "confirmed",
+        "source": "direct"
+      },
+      {
+        "field_id": "personalizationMode",
+        "status": "confirmed",
+        "source": "direct"
+      },
+      {
+        "field_id": "personalizationFallback",
+        "status": "confirmed",
+        "source": "direct"
+      },
+      {
+        "field_id": "campaignName",
+        "status": "confirmed",
+        "source": "direct"
+      },
+      {
+        "field_id": "campaignSlug",
+        "status": "confirmed",
+        "source": "direct"
+      },
+      {
+        "field_id": "sequenceSteps",
+        "status": "confirmed",
+        "source": "direct"
+      },
+      {
+        "field_id": "abTesting",
+        "status": "confirmed",
+        "source": "direct"
+      },
+      {
+        "field_id": "sendingWeekdays",
+        "status": "confirmed",
+        "source": "direct"
+      },
+      {
+        "field_id": "sendingWindowStart",
+        "status": "confirmed",
+        "source": "direct"
+      },
+      {
+        "field_id": "sendingWindowEnd",
+        "status": "confirmed",
+        "source": "direct"
+      },
+      {
+        "field_id": "timezone",
+        "status": "confirmed",
+        "source": "direct"
+      },
+      {
+        "field_id": "expectedMonthlyVolume",
+        "status": "confirmed",
+        "source": "direct"
+      },
+      {
+        "field_id": "existingInfrastructureStatus",
+        "status": "confirmed",
+        "source": "direct"
+      },
+      {
+        "field_id": "infrastructureBudgetAmount",
+        "status": "confirmed",
+        "source": "direct"
+      },
+      {
+        "field_id": "infrastructureBudgetCurrency",
+        "status": "confirmed",
+        "source": "direct"
+      },
+      {
+        "field_id": "prohibitedExternalIdentities",
+        "status": "confirmed",
+        "source": "direct"
+      },
+      {
+        "field_id": "approvedClaims",
+        "status": "confirmed",
+        "source": "direct"
+      },
+      {
+        "field_id": "prohibitedClaims",
+        "status": "confirmed",
+        "source": "direct"
+      },
+      {
+        "field_id": "pendingClaims",
+        "status": "explicitly_none",
+        "source": "direct"
+      },
+      {
+        "field_id": "offerDescription",
+        "status": "confirmed",
+        "source": "direct"
+      },
+      {
+        "field_id": "deliveryModel",
+        "status": "confirmed",
+        "source": "direct"
+      }
+    ]
+  }
+}

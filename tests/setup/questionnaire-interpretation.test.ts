@@ -119,6 +119,13 @@ describe("plain-language questionnaire interpretation", () => {
   });
 
   it("does not guess an unclear unsuffixed revenue range", () => {
+    for (const raw of ["over $500K", "generating >500K / rough guide", "$500k+", "at least 500,000"]) {
+      const open = interpretRevenuePreferenceText(raw);
+      expect(open.values).toEqual({ revenueRelevant: true, revenueMinimumUsd: 500_000, revenueBoundary: "approximate" });
+      expect(open.needsFollowUp).toEqual([]);
+    }
+    expect(interpretRevenuePreferenceText("over $2M, strict").values).toMatchObject({ revenueMinimumUsd: 2_000_000, revenueBoundary: "hard" });
+    expect(interpretRevenuePreferenceText("over 50").needsFollowUp).toEqual(["Yearly revenue"]);
     expect(interpretRevenuePreferenceText("100-200")).toMatchObject({
       values: {},
       needsFollowUp: ["Yearly revenue"],

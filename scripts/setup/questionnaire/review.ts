@@ -35,7 +35,9 @@ export function summarizeIntake(intake: CampaignIntake): QuestionnaireReview["se
   const conditionItems = intake.qualification.conditions.length === 0
     ? ["Other must-have rules: None"]
     : intake.qualification.conditions.map((condition) =>
-      `Must-have: ${condition.condition} — if unclear, ${condition.unknown_evidence_policy === "continue_provisionally" ? "keep as a possible match" : "leave the company out"}`);
+      `Must-have: ${condition.condition} — if unclear, ${condition.unknown_evidence_policy === "continue_provisionally"
+        ? "keep as a possible match"
+        : condition.unknown_evidence_policy === "hold" ? "hold the company for your review" : "leave the company out"}`);
   const sequenceItems = intake.outreach.sequence_steps.map((step) =>
     `Email ${step.position}${step.position === 1 ? " on the first day" : ` after ${step.delay_days} more day${step.delay_days === 1 ? "" : "s"}`}: ${step.purpose}`);
   return [

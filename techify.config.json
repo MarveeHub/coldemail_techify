@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "setup_status": "complete",
+  "active_campaign": "us-service-business-ai-outreach-cold-email",
+  "environment": "local",
+  "generated_at": "2026-12-27T06:29:55.565Z",
+  "authorizations": {
+    "provider_spend": false,
+    "infrastructure_purchase": false,
+    "lead_upload_authorized": false,
+    "campaign_activation": false,
+    "email_sending": false
+  }
+}

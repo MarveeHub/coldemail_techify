@@ -1,0 +1,100 @@
+{
+  "schema_version": 4,
+  "campaign_name": "us-service-business-ai-outreach-cold-email",
+  "stack": {
+    "sequencer": "instantly",
+    "mailboxes": "inbox-insiders",
+    "sourcing": "apify",
+    "enrichment_verification": "apify",
+    "database": "convex"
+  },
+  "created_at": "2026-12-27T06:29:55.565Z",
+  "orchestrator": "cold-email-quickstart",
+  "confirmed_decisions": {
+    "intake_review_sha256": "da0f0e0f8295ebc7933c7e1572ea7390982d6424bbd52c1c9caae91c28d53a12",
+    "external_identity": {
+      "brand": "ThirdPower AI",
+      "sender": "Emory Brown",
+      "sender_role": "Founder",
+      "voice": "first_person_singular",
+      "prohibited_external_identities": [
+        "KORTYX"
+      ]
+    }
+  },
+  "credential_status": {
+    "convex": "pending",
+    "instantly": "validated",
+    "inbox_insiders": "pending",
+    "apify": "validated",
+    "personalization_provider": "pending"
+  },
+  "agent_handoff": {
+    "shared_instructions": "AGENTS.md",
+    "product_config": "techify.config.json",
+    "setup_state": ".techify/setup-state.json",
+    "confirmed_intake": "scripts/campaigns/us-service-business-ai-outreach-cold-email/intake.json",
+    "campaign_metadata": "scripts/campaigns/us-service-business-ai-outreach-cold-email/.metadata.json",
+    "reusable_playbooks_root": "skills",
+    "authorization_sources": [
+      "techify.config.json",
+      "scripts/campaigns/us-service-business-ai-outreach-cold-email/intake.json"
+    ]
+  },
+  "phases": {
+    "preflight": {
+      "status": "complete"
+    },
+    "convex": {
+      "status": "pending"
+    },
+    "instantly_access": {
+      "status": "pending"
+    },
+    "inboxes": {
+      "status": "pending"
+    },
+    "warmup": {
+      "status": "pending"
+    },
+    "strategy": {
+      "status": "pending"
+    },
+    "apify_sourcing": {
+      "status": "pending"
+    },
+    "qualification": {
+      "status": "pending"
+    },
+    "apify_email_enrichment": {
+      "status": "pending"
+    },
+    "apify_email_verification": {
+      "status": "pending"
+    },
+    "personalization": {
+      "status": "pending"
+    },
+    "copywriting": {
+      "status": "pending"
+    },
+    "ab_testing": {
+      "status": "pending"
+    },
+    "deployment": {
+      "status": "pending"
+    },
+    "quickstart_complete": false
+  },
+  "external_ids": {
+    "convex_campaign_id": null,
+    "inbox_insiders_order_id": null,
+    "apify_run_id": null,
+    "apify_dataset_id": null,
+    "apify_email_enrichment_run_id": null,
+    "apify_email_enrichment_dataset_id": null,
+    "apify_email_verification_run_id": null,
+    "apify_email_verification_dataset_id": null,
+    "instantly_campaign_id": null
+  }
+}
