@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "campaign_slug": "us-service-business-ai-outreach-cold-email",
+  "sequence": {
+    "steps": [
+      {
+        "position": 1,
+        "role": "pitch",
+        "delay_days": 0,
+        "active": true
+      },
+      {
+        "position": 2,
+        "role": "value",
+        "delay_days": 3,
+        "active": true
+      },
+      {
+        "position": 3,
+        "role": "pivot",
+        "delay_days": 4,
+        "active": true
+      },
+      {
+        "position": 4,
+        "role": "breakup",
+        "delay_days": 5,
+        "active": true
+      }
+    ]
+  },
+  "ab_testing": {
+    "enabled": false,
+    "winner_selection": "manual",
+    "minimum_variants_per_step": {
+      "pitch": 0,
+      "value": 0,
+      "pivot": 0,
+      "breakup": 0
+    }
+  },
+  "references": {
+    "sequence": "scripts/campaigns/us-service-business-ai-outreach-cold-email/copy/sequence.md",
+    "variable_contract": "scripts/campaigns/us-service-business-ai-outreach-cold-email/copy/instantly-variables.json",
+    "ab_schema": "scripts/campaigns/us-service-business-ai-outreach-cold-email/ab-testing/ab-schema.json"
+  }
+}

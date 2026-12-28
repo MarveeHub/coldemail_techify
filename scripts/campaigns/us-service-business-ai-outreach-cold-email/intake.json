@@ -113,7 +113,7 @@
   "personalization": {
     "mode": "category_level",
     "provenance_required": false,
-    "fallback": "When bookings come in by phone and email, every missed call or slow reply can send a client elsewhere, and scheduling, follow-ups and intake quietly eat up hours each week.",
+    "fallback": "In most service businesses, everyday admin like scheduling, follow-ups and intake quietly drives up costs, while slow responses let new clients and revenue go elsewhere.",
     "eligibility_gate": false
   },
   "outreach": {
@@ -121,7 +121,7 @@
     "sequence_steps": [
       {
         "position": 1,
-        "purpose": "Intro: name the problem (missed calls, slow replies, admin overload) and ask for a strategy call.",
+        "purpose": "Intro: name what is costing them the most time or revenue, show how custom solutions cut costs and grow revenue, and ask for a strategy call.",
         "delay_days": 0
       },
       {

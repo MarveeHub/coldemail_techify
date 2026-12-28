@@ -23,7 +23,7 @@
     }
   },
   "credential_status": {
-    "convex": "pending",
+    "convex": "validated",
     "instantly": "validated",
     "inbox_insiders": "pending",
     "apify": "validated",
@@ -52,13 +52,25 @@
       "status": "pending"
     },
     "inboxes": {
-      "status": "pending"
+      "status": "complete",
+      "source": "existing-mailboxes",
+      "domains": [
+        "thirdpoweraihq.com",
+        "thirdpoweraistudio.com"
+      ],
+      "mailbox_count": 5,
+      "updated_at": "2026-12-27T06:42:59.193Z"
     },
     "warmup": {
-      "status": "pending"
+      "status": "in_progress",
+      "activated_at": "2026-12-27T06:42:59.193Z",
+      "note": "Instantly warmup active for all 5 campaign mailboxes; 3 started today."
     },
     "strategy": {
-      "status": "pending"
+      "status": "in_progress",
+      "artifact": "scripts/campaigns/us-service-business-ai-outreach-cold-email/strategy.md",
+      "note": "Draft awaiting client confirmation.",
+      "updated_at": "2026-12-27T06:42:59.193Z"
     },
     "apify_sourcing": {
       "status": "pending"
@@ -76,7 +88,10 @@
       "status": "pending"
     },
     "copywriting": {
-      "status": "pending"
+      "status": "complete",
+      "artifact": "scripts/campaigns/us-service-business-ai-outreach-cold-email/copy/sequence.md",
+      "note": "Client approved the exact copy on 2026-12-28.",
+      "updated_at": "2026-12-28T20:30:43.088Z"
     },
     "ab_testing": {
       "status": "pending"

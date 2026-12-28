@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "campaign_slug": "us-service-business-ai-outreach-cold-email",
+  "platform": "instantly",
+  "materialization_policy": {
+    "all_rendered_variables_must_be_nonblank_before_upload": true,
+    "instantly_missing_value_behavior_is_not_a_fallback": true,
+    "personalization_provider_neutral": true,
+    "personalization_live_generation_enabled": false,
+    "personalization_human_review_required": true
+  },
+  "variables": {
+    "email": {
+      "kind": "standard",
+      "source": "leads.normalizedEmail",
+      "example": "jordan@example.test",
+      "required": true,
+      "used_in_copy": false,
+      "fallback": {
+        "mode": "block",
+        "route": "email_verification_pending"
+      }
+    },
+    "firstName": {
+      "kind": "standard",
+      "source": "leads.firstName",
+      "example": "Jordan",
+      "required": false,
+      "used_in_copy": false,
+      "fallback": {
+        "mode": "derive",
+        "target": "greeting"
+      }
+    },
+    "lastName": {
+      "kind": "standard",
+      "source": "leads.lastName",
+      "example": "Lee",
+      "required": false,
+      "used_in_copy": false,
+      "fallback": {
+        "mode": "omit"
+      }
+    },
+    "companyName": {
+      "kind": "standard",
+      "source": "leads.currentCompanyName_then_companyName",
+      "example": "Example Family Law",
+      "required": true,
+      "used_in_copy": false,
+      "fallback": {
+        "mode": "block",
+        "route": "employment_review"
+      }
+    },
+    "jobTitle": {
+      "kind": "custom",
+      "source": "leads.currentJobTitle_then_jobTitle",
+      "example": "Managing Partner",
+      "required": false,
+      "used_in_copy": false,
+      "fallback": {
+        "mode": "omit"
+      }
+    },
+    "greeting": {
+      "kind": "custom",
+      "source": "trusted trimmed leads.firstName formatted as a complete greeting line",
+      "example": "Hi Jordan,",
+      "required": true,
+      "used_in_copy": true,
+      "fallback": {
+        "mode": "literal",
+        "value": "Hello,"
+      }
+    },
+    "personalization": {
+      "kind": "custom",
+      "source": "approved category-level group sentence from strategy.md (category mode; no prospect-specific lines)",
+      "example": "In most service businesses, everyday admin like scheduling, follow-ups and intake quietly drives up costs, while slow responses let new clients and revenue go elsewhere.",
+      "required": true,
+      "used_in_copy": true,
+      "fallback": {
+        "mode": "literal",
+        "value": "In most service businesses, everyday admin like scheduling, follow-ups and intake quietly drives up costs, while slow responses let new clients and revenue go elsewhere.",
+        "basis": "category",
+        "provenance_key": "strategy:phone_email_booking_burden"
+      }
+    },
+    "personalizationBasis": {
+      "kind": "custom",
+      "source": "leads.personalizationBasis",
+      "example": "category",
+      "required": true,
+      "used_in_copy": false,
+      "allowed_values": [
+        "category"
+      ],
+      "fallback": {
+        "mode": "literal",
+        "value": "category",
+        "when": "personalization fallback is materialized"
+      }
+    }
+  }
+}

@@ -34,13 +34,13 @@ This brief contains the campaign details collected from your document and conver
 ## Email plan
 
 - Campaign: US Service Business AI Outreach Cold Email
-- Email 1 on the first day: Intro: name the problem (missed calls, slow replies, admin overload) and ask for a strategy call.
+- Email 1 on the first day: Intro: name what is costing them the most time or revenue, show how custom solutions cut costs and grow revenue, and ask for a strategy call.
 - Email 2 after 3 more days: Value: show how a custom solution fits their goals, using the founder background as credibility.
 - Email 3 after 4 more days: Different angle: live within 30 days and fully done for them.
 - Email 4 after 5 more days: Short break-up: a polite last note that leaves the door open.
 - Test two wordings of the same email: No, one wording per email
 - Tailored line in each email: One sentence that is true of your whole target group
-- General fallback: When bookings come in by phone and email, every missed call or slow reply can send a client elsewhere, and scheduling, follow-ups and intake quietly eat up hours each week.
+- General fallback: In most service businesses, everyday admin like scheduling, follow-ups and intake quietly drives up costs, while slow responses let new clients and revenue go elsewhere.
 - Any reply stops the automated emails so a person can respond.
 - Sending capacity: More follow-up emails create more total messages. With the same sending capacity, that means contacting fewer new people safely.
 - Automatic winner selection: Off

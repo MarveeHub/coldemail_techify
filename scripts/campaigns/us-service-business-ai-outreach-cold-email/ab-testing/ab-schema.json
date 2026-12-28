@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "campaign_slug": "us-service-business-ai-outreach-cold-email",
+  "platform": "instantly",
+  "tracking": {
+    "open_tracking": false,
+    "link_tracking": false,
+    "winner_selection": "manual",
+    "primary_metrics": [
+      "reply_rate",
+      "positive_reply_rate"
+    ],
+    "secondary_metrics": [
+      "bounce_rate",
+      "opt_out_rate"
+    ],
+    "winner_rule": "A human reviews sufficient outcome data before selecting a winner."
+  },
+  "variants": []
+}
