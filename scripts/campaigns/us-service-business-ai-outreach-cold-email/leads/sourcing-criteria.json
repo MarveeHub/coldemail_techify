@@ -1,0 +1,282 @@
+{
+  "contact_job_title": [
+    "owner",
+    "co-owner",
+    "founder",
+    "co-founder",
+    "practice owner",
+    "physician owner",
+    "broker/owner",
+    "funeral director/owner",
+    "ceo",
+    "president",
+    "managing partner",
+    "partner",
+    "coo",
+    "medical director",
+    "managing broker",
+    "practice manager",
+    "office manager",
+    "operations manager",
+    "director of operations"
+  ],
+  "contact_not_job_title": [
+    "product owner",
+    "project manager",
+    "assistant",
+    "intern",
+    "account executive"
+  ],
+  "seniority_level": [
+    "owner",
+    "founder",
+    "c_suite",
+    "partner",
+    "director",
+    "manager"
+  ],
+  "contact_location": [
+    "united states"
+  ],
+  "size": [
+    "1-10",
+    "11-20",
+    "21-50",
+    "51-100",
+    "101-200",
+    "201-500"
+  ],
+  "company_industry": [
+    "law practice",
+    "legal services",
+    "medical practice",
+    "hospital & health care",
+    "health, wellness & fitness",
+    "cosmetics",
+    "real estate",
+    "individual & family services"
+  ],
+  "company_not_keywords": [
+    "hospital system",
+    "health system"
+  ],
+  "partitions": {
+    "split": [
+      {
+        "field": "company_industry",
+        "groups": [
+          [
+            "law practice",
+            "legal services"
+          ],
+          [
+            "medical practice"
+          ],
+          [
+            "hospital & health care"
+          ],
+          [
+            "health, wellness & fitness",
+            "cosmetics"
+          ],
+          [
+            "real estate"
+          ],
+          [
+            "individual & family services"
+          ]
+        ]
+      },
+      {
+        "field": "contact_job_title",
+        "groups": [
+          [
+            "owner",
+            "co-owner",
+            "founder",
+            "co-founder",
+            "practice owner",
+            "physician owner",
+            "broker/owner",
+            "funeral director/owner"
+          ],
+          [
+            "ceo",
+            "president",
+            "managing partner",
+            "partner",
+            "coo",
+            "medical director",
+            "managing broker"
+          ],
+          [
+            "practice manager",
+            "office manager",
+            "operations manager",
+            "director of operations"
+          ]
+        ]
+      }
+    ],
+    "refine": [
+      {
+        "field": "contact_location",
+        "groups": [
+          [
+            "california, us"
+          ],
+          [
+            "texas, us"
+          ],
+          [
+            "new york, us"
+          ],
+          [
+            "florida, us"
+          ],
+          [
+            "illinois, us"
+          ],
+          [
+            "pennsylvania, us"
+          ],
+          [
+            "virginia, us"
+          ],
+          [
+            "ohio, us"
+          ],
+          [
+            "massachusetts, us"
+          ],
+          [
+            "georgia, us"
+          ],
+          [
+            "michigan, us"
+          ],
+          [
+            "north carolina, us"
+          ],
+          [
+            "maryland, us"
+          ],
+          [
+            "new jersey, us"
+          ],
+          [
+            "washington, us"
+          ],
+          [
+            "colorado, us"
+          ],
+          [
+            "minnesota, us"
+          ],
+          [
+            "indiana, us"
+          ],
+          [
+            "arizona, us"
+          ],
+          [
+            "wisconsin, us"
+          ],
+          [
+            "tennessee, us"
+          ],
+          [
+            "missouri, us"
+          ],
+          [
+            "oregon, us"
+          ],
+          [
+            "south carolina, us"
+          ],
+          [
+            "connecticut, us"
+          ],
+          [
+            "kentucky, us"
+          ],
+          [
+            "district of columbia, us"
+          ],
+          [
+            "iowa, us"
+          ],
+          [
+            "nevada, us"
+          ],
+          [
+            "alabama, us"
+          ],
+          [
+            "louisiana, us"
+          ],
+          [
+            "utah, us"
+          ],
+          [
+            "kansas, us"
+          ],
+          [
+            "nebraska, us"
+          ],
+          [
+            "oklahoma, us"
+          ],
+          [
+            "new hampshire, us"
+          ],
+          [
+            "arkansas, us"
+          ],
+          [
+            "new mexico, us"
+          ],
+          [
+            "mississippi, us"
+          ],
+          [
+            "west virginia, us"
+          ],
+          [
+            "maine, us"
+          ],
+          [
+            "idaho, us"
+          ],
+          [
+            "rhode island, us"
+          ],
+          [
+            "north dakota, us"
+          ],
+          [
+            "delaware, us"
+          ],
+          [
+            "montana, us"
+          ],
+          [
+            "hawaii, us"
+          ],
+          [
+            "alaska, us"
+          ],
+          [
+            "wyoming, us"
+          ],
+          [
+            "south dakota, us"
+          ],
+          [
+            "vermont, us"
+          ]
+        ]
+      }
+    ]
+  }
+}

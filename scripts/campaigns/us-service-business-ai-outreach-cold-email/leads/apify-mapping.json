@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "provider": "apify",
+  "actor_id": "code_crafter/leads-finder",
+  "status": "validated",
+  "observed_output_format": "csv",
+  "observed_output_fields": [
+    "city", "company_annual_revenue", "company_annual_revenue_clean", "company_city",
+    "company_country", "company_description", "company_domain", "company_founded_year",
+    "company_full_address", "company_linkedin", "company_linkedin_uid", "company_name",
+    "company_phone", "company_postal_code", "company_size", "company_state",
+    "company_street_address", "company_technologies", "company_total_funding",
+    "company_total_funding_clean", "company_website", "country", "email", "first_name",
+    "full_name", "functional_level", "headline", "industry", "job_title", "keywords",
+    "last_name", "linkedin", "mobile_number", "personal_email", "seniority_level", "state"
+  ],
+  "fields": {
+    "source_id": ["linkedin", "email"], "email": "email", "personal_email_raw": "personal_email",
+    "first_name": "first_name", "last_name": "last_name", "full_name": "full_name",
+    "job_title": "job_title", "headline": "headline", "seniority_level": "seniority_level",
+    "functional_level": "functional_level", "linkedin_url": "linkedin", "mobile_phone_raw": "mobile_number",
+    "company_name": "company_name", "company_domain": "company_domain", "company_website": "company_website",
+    "company_linkedin_url": "company_linkedin", "company_linkedin_uid": "company_linkedin_uid",
+    "company_phone_raw": "company_phone", "city": "city", "region": "state", "country": "country",
+    "company_city": "company_city", "company_region": "company_state", "company_country": "company_country",
+    "company_postal_code": "company_postal_code", "company_full_address": "company_full_address",
+    "company_employee_count_raw": "company_size", "company_employee_count_min": "company_size",
+    "company_employee_count_max": "company_size", "company_revenue_raw": "company_annual_revenue",
+    "company_revenue_clean_raw": "company_annual_revenue_clean",
+    "company_revenue_usd_min": "company_annual_revenue", "company_revenue_usd_max": "company_annual_revenue",
+    "industry": "industry", "company_description": "company_description", "keywords": "keywords",
+    "company_technologies_raw": "company_technologies", "company_founded_year_raw": "company_founded_year",
+    "company_total_funding_raw": "company_total_funding", "company_total_funding_clean_raw": "company_total_funding_clean"
+  }
+}

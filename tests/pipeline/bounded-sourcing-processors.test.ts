@@ -67,7 +67,7 @@ function envelope(): SourcingEnvelope {
         record_limit: 50,
         preferred: {
           provider_key: "harvest", display_name: "Profile Check",
-          actor_id: "harvestapi/linkedin-profile-scraper", build_id: "e4ZOkNXYXUbMX2OSY",
+          actor_id: "harvestapi/linkedin-profile-scraper", build_id: "mnQFNrR3EhRO4CR0T",
           max_records_per_call: 50, cost_ceiling_usd_per_call: 1,
         },
       },

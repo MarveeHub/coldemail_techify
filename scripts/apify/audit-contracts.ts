@@ -67,7 +67,7 @@ function observedApifyContract(
 
 const ACTORS = [
   ["code_crafter/leads-finder", "0FRSVh6S4FR2DmRcR"],
-  ["harvestapi/linkedin-profile-scraper", "e4ZOkNXYXUbMX2OSY"],
+  ["harvestapi/linkedin-profile-scraper", "mnQFNrR3EhRO4CR0T"],
   ["account56/email-verifier", "65hd7pro94QewYDPa"],
 ] as const;
 

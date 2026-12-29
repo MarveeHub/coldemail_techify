@@ -494,7 +494,7 @@ describe("Harvest email-mode billing", () => {
         record_limit: 3,
         preferred: {
           provider_key: "harvest_email", display_name: "Email Finder",
-          actor_id: "harvestapi/linkedin-profile-scraper", build_id: "e4ZOkNXYXUbMX2OSY",
+          actor_id: "harvestapi/linkedin-profile-scraper", build_id: "mnQFNrR3EhRO4CR0T",
           max_records_per_call: 3, cost_ceiling_usd_per_call: 0.5,
         },
       },
@@ -512,7 +512,7 @@ describe("Harvest email-mode billing", () => {
       async pollActorRun(runId: string) {
         return {
           runId, status: "SUCCEEDED", terminal: true, datasetId: "dataset-1",
-          actualCostMicroUsd: costMicroUsd, actualCount: null, buildId: "e4ZOkNXYXUbMX2OSY",
+          actualCostMicroUsd: costMicroUsd, actualCount: null, buildId: "mnQFNrR3EhRO4CR0T",
           payPerEventBilling: {
             primaryEventCount: 0, harvestProfileEventCount,
             oneTimeEventsSettled: true, billedCostMicroUsd: costMicroUsd,

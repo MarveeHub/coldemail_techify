@@ -63,7 +63,7 @@ function envelopeDocument(overrides: Record<string, unknown> = {}): Record<strin
         record_limit: 200,
         preferred: {
           provider_key: "harvest", display_name: "Profile Check",
-          actor_id: "harvestapi/linkedin-profile-scraper", build_id: "e4ZOkNXYXUbMX2OSY",
+          actor_id: "harvestapi/linkedin-profile-scraper", build_id: "mnQFNrR3EhRO4CR0T",
           max_records_per_call: 200, cost_ceiling_usd_per_call: 2,
         },
       },
@@ -71,7 +71,7 @@ function envelopeDocument(overrides: Record<string, unknown> = {}): Record<strin
         record_limit: 200,
         preferred: {
           provider_key: "harvest_email", display_name: "Email Finder",
-          actor_id: "harvestapi/linkedin-profile-scraper", build_id: "e4ZOkNXYXUbMX2OSY",
+          actor_id: "harvestapi/linkedin-profile-scraper", build_id: "mnQFNrR3EhRO4CR0T",
           max_records_per_call: 200, cost_ceiling_usd_per_call: 2,
         },
       },

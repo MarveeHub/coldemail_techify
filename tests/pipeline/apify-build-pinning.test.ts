@@ -218,7 +218,7 @@ describe("a started run reporting a different build is refused", () => {
 describe("every approved Actor uses the same mechanism", () => {
   const APPROVED = [
     ["code_crafter/leads-finder", "0FRSVh6S4FR2DmRcR", "0.0.56"],
-    ["harvestapi/linkedin-profile-scraper", "e4ZOkNXYXUbMX2OSY", "0.0.135"],
+    ["harvestapi/linkedin-profile-scraper", "mnQFNrR3EhRO4CR0T", "0.0.148"],
     ["harvestapi/linkedin-profile-scraper", "l3fbMVhbU5KRCfDjn", "0.1.3"],
     ["account56/email-verifier", "65hd7pro94QewYDPa", "0.0.25"],
   ] as const;

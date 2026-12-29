@@ -1,0 +1,75 @@
+{
+  "environment": "production",
+  "client": {
+    "brand_name": "ThirdPower AI",
+    "sender_name": "Emory Brown",
+    "website_url": "https://thirdpowerai.us",
+    "main_website_domain": "thirdpowerai.us"
+  },
+  "infrastructure": {
+    "provider": "existing-mailboxes",
+    "state": "warmup_in_progress",
+    "sending_domains": [
+      "thirdpoweraihq.com",
+      "thirdpoweraistudio.com"
+    ],
+    "sending_mailboxes": [
+      "emory.brown@thirdpoweraihq.com",
+      "emory@thirdpoweraihq.com",
+      "emory.brown@thirdpoweraistudio.com",
+      "emory@thirdpoweraistudio.com",
+      "emorybrown@thirdpoweraistudio.com"
+    ],
+    "mailboxes_per_domain": 3,
+    "mailbox_count": 5,
+    "mailbox_provisioning_confirmed": true,
+    "instantly_connection_confirmed": true,
+    "warmup_started": true,
+    "instantly_visible_mailbox_count": 5,
+    "instantly_reconciliation": "passed",
+    "active_account_count": 5,
+    "setup_pending_count": 0,
+    "warmup_active_count": 5,
+    "warmup_state": "in_progress",
+    "warmup_started_at": "2026-12-27T06:39:22.507Z",
+    "warmup_score_observed": 100,
+    "validation_source": "instantly_v2_api",
+    "validated_at": "2026-12-29T21:56:05.742Z",
+    "warmup_complete": false,
+    "ready_for_sending": false
+  },
+  "pipeline": {
+    "provider_calls_enabled": true,
+    "lock_timeout_seconds": 3600,
+    "lead_cap": 5000,
+    "max_cost_usd": 40
+  },
+  "references": {
+    "strategy": "scripts/campaigns/us-service-business-ai-outreach-cold-email/strategy.md",
+    "apify_source_config": "scripts/campaigns/us-service-business-ai-outreach-cold-email/leads/apify-source-config.json",
+    "email_enrichment_config": "scripts/campaigns/us-service-business-ai-outreach-cold-email/leads/apify-email-enrichment-config.json",
+    "email_verification_config": "scripts/campaigns/us-service-business-ai-outreach-cold-email/leads/apify-email-verification-config.json"
+  },
+  "personalization": {
+    "enabled": true
+  },
+  "instantly": {
+    "sync_enabled": false,
+    "campaign_name": "US Service Business AI Outreach Cold Email",
+    "schedule": {
+      "name": "Weekdays 9-5 Central",
+      "timezone": "America/Chicago",
+      "from": "09:00",
+      "to": "17:00",
+      "days": {
+        "0": false,
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true,
+        "5": true,
+        "6": false
+      }
+    }
+  }
+}

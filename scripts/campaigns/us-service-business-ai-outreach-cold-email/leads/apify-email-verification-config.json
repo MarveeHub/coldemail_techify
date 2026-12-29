@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "campaign_slug": "us-service-business-ai-outreach-cold-email",
+  "operation": "email_verification",
+  "provider": "apify",
+  "actor_id": "account56/email-verifier",
+  "run_gates": {
+    "runnable": false
+  }
+}

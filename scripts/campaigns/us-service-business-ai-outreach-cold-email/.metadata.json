@@ -73,7 +73,10 @@
       "updated_at": "2026-12-27T06:42:59.193Z"
     },
     "apify_sourcing": {
-      "status": "pending"
+      "status": "in_progress",
+      "artifact": "scripts/campaigns/us-service-business-ai-outreach-cold-email/leads/sourcing-envelope.json",
+      "note": "Filter-only search approved by client on 2026-12-29 ($40, 5,000 candidates, 18 slices with by-state refinement). No batch run yet.",
+      "updated_at": "2026-12-29T22:00:00.000Z"
     },
     "qualification": {
       "status": "pending"

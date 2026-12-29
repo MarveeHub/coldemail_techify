@@ -1,0 +1,210 @@
+{
+  "schema_version": 3,
+  "campaign_slug": "us-service-business-ai-outreach-cold-email",
+  "provider": "apify",
+  "source_of_truth": {
+    "path": "scripts/campaigns/us-service-business-ai-outreach-cold-email/strategy.md",
+    "authority": "client_approved_strategy"
+  },
+  "source_plan": {
+    "sources": [
+      {
+        "display_name": "Code Crafter Leads Finder",
+        "actor_id": "code_crafter/leads-finder",
+        "selection_status": "live_validated",
+        "mapping_path": "scripts/campaigns/us-service-business-ai-outreach-cold-email/leads/apify-mapping.json"
+      }
+    ]
+  },
+  "employment_validation": {
+    "actor_id": "harvestapi/linkedin-profile-scraper",
+    "mapping_path": "scripts/campaigns/us-service-business-ai-outreach-cold-email/leads/apify-harvest-mapping.json",
+    "external_run_approved": false
+  },
+  "canonical_input": {
+    "company_profile": {
+      "employee_count_approximate": {
+        "min": 2,
+        "max": 500
+      },
+      "revenue_usd_approximate": {
+        "min": 500000,
+        "max": null
+      }
+    }
+  },
+  "cheap_qualification": {
+    "history_policy": {
+      "blocking_fields": [
+        "suppressed",
+        "unsubscribed",
+        "prior_excluded",
+        "prior_contact_excluded",
+        "already_deployed"
+      ],
+      "one_contact_per_company": false,
+      "company_domain_alone_merges_people": false
+    },
+    "email_policy": {
+      "personal_or_free_domains": [
+        "gmail.com",
+        "hotmail.com",
+        "outlook.com",
+        "yahoo.com"
+      ]
+    },
+    "geography": {
+      "company_country_aliases": [
+        "US",
+        "USA",
+        "United States",
+        "United States of America"
+      ],
+      "person_location_is_company_evidence": false,
+      "ambiguous_country_values": [
+        "unknown",
+        "unspecified",
+        "n/a"
+      ]
+    },
+    "company_profile": {
+      "employee_count": {
+        "bounds_source": "canonical_input.company_profile.employee_count_approximate",
+        "target_is_approximate": true,
+        "approximate_markers": [
+          "about",
+          "approx",
+          "approximately",
+          "roughly",
+          "~"
+        ],
+        "clear_reject_below": 2,
+        "clear_reject_above": null
+      },
+      "revenue_usd": {
+        "bounds_source": "canonical_input.company_profile.revenue_usd_approximate",
+        "approximate_markers": [
+          "about",
+          "approx",
+          "approximately",
+          "roughly",
+          "~"
+        ]
+      }
+    },
+    "company_relevance": {
+      "naics_prefixes": [],
+      "naics_family_required_for_automatic_continue": false,
+      "supporting_terms": [
+        "law practice",
+        "legal services",
+        "law firm",
+        "law office",
+        "attorney",
+        "attorneys",
+        "lawyer",
+        "estate planning",
+        "estate planner",
+        "trusts and estates",
+        "probate",
+        "medical practice",
+        "physician",
+        "family medicine",
+        "internal medicine",
+        "dermatology",
+        "plastic surgery",
+        "private practice",
+        "dental",
+        "dentist",
+        "dentistry",
+        "cosmetic dentistry",
+        "orthodontics",
+        "med spa",
+        "medspa",
+        "medical spa",
+        "aesthetics",
+        "medical aesthetics",
+        "botox",
+        "fertility",
+        "ivf",
+        "reproductive medicine",
+        "reproductive endocrinology",
+        "real estate",
+        "realtor",
+        "realty",
+        "real estate brokerage",
+        "residential real estate",
+        "funeral",
+        "funeral home",
+        "funeral services",
+        "mortuary",
+        "cremation"
+      ],
+      "clear_non_fit_terms": []
+    },
+    "contacts": {
+      "authorized_role_component_patterns": [
+        "^(?:co |managing |company |business |practice |physician )?owner(?: at .+)?$",
+        "^(?:co )?founder(?: at .+)?$",
+        "^ceo$",
+        "^chief executive officer$",
+        "^president(?: at .+)?$",
+        "^(?:managing )?partner$",
+        "^coo$",
+        "^chief operating officer$",
+        "^medical director$",
+        "^broker(?: owner)?$",
+        "^managing broker$",
+        "^funeral director(?: owner)?$",
+        "^practice manager$",
+        "^office manager$",
+        "^operations manager$",
+        "^director of operations$"
+      ],
+      "compound_separators_pattern": "\\s*(?:/|&|,|;|\\||\\band\\b)\\s*|\\s+[-\u2013]\\s+|(?<=owner)-|(?<=president)-|(?<=founder)-",
+      "reliable_source_fields": [
+        "job_title"
+      ],
+      "context_only_fields": [
+        "headline"
+      ],
+      "evidence_status_field": "source_title_evidence_status",
+      "provisional_evidence_statuses": [
+        "stale",
+        "conflicting",
+        "ambiguous"
+      ],
+      "reliable_non_target_patterns": [
+        "^product owner$",
+        "^process owner$",
+        "^executive assistant$",
+        "^assistant to the president$"
+      ],
+      "ambiguous_title_terms": [
+        "executive",
+        "leadership",
+        "management"
+      ],
+      "ambiguous_scope_patterns": [],
+      "missing_vague_or_conflicting": "continue_provisionally"
+    },
+    "harvest_boundary": {
+      "may_resolve": [
+        "current_person_identity",
+        "current_employer_relationship",
+        "current_role_title"
+      ],
+      "may_not_resolve": [
+        "company_geography",
+        "employee_count",
+        "revenue",
+        "industry",
+        "company_type"
+      ]
+    }
+  },
+  "run_gates": {
+    "external_run_approved": false,
+    "runnable": false
+  }
+}
