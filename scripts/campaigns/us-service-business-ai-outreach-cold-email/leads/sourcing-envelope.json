@@ -5,21 +5,52 @@
   "environment": "production",
   "search_description": "Owners, partners and practice or office managers at US law offices, estate planners, private medical practices, cosmetic dentists, medical spas, fertility clinics, real estate offices and funeral homes, up to about 500 employees.",
   "source_criteria_sha256": "323ae3937b5440ed5b37222ff3d3a60c0174ab4ed542fe8a2ffff7ea9ce5b112",
-  "limits": { "max_total_candidates": 5000, "max_total_leads": 5000, "max_total_usd": 40, "max_provider_dispatches": 300 },
+  "limits": {
+    "max_total_candidates": 30000,
+    "max_total_leads": 10000,
+    "max_total_usd": 180,
+    "max_provider_dispatches": 1000,
+    "max_usd_per_7_days": 45
+  },
   "fallbacks_allowed": false,
-  "safety": { "lead_upload_authorized": false, "campaign_activation_authorized": false, "sending_authorized": false },
+  "safety": {
+    "lead_upload_authorized": false,
+    "campaign_activation_authorized": false,
+    "sending_authorized": false
+  },
   "stages": {
-    "source_leads": { "record_limit": 100, "preferred": {
-      "provider_key": "code_crafter", "display_name": "Lead Finder",
-      "actor_id": "code_crafter/leads-finder", "build_id": "0FRSVh6S4FR2DmRcR",
-      "max_records_per_call": 100, "cost_ceiling_usd_per_call": 0.5 } },
-    "employment_validation": { "record_limit": 100, "preferred": {
-      "provider_key": "harvest", "display_name": "Job Check",
-      "actor_id": "harvestapi/linkedin-profile-scraper", "build_id": "mnQFNrR3EhRO4CR0T",
-      "max_records_per_call": 100, "cost_ceiling_usd_per_call": 0.5 } },
-    "email_verification": { "record_limit": 100, "preferred": {
-      "provider_key": "million", "display_name": "Email Verifier",
-      "actor_id": "account56/email-verifier", "build_id": "65hd7pro94QewYDPa",
-      "max_records_per_call": 100, "cost_ceiling_usd_per_call": 0.5 } }
+    "source_leads": {
+      "record_limit": 100,
+      "preferred": {
+        "provider_key": "code_crafter",
+        "display_name": "Lead Finder",
+        "actor_id": "code_crafter/leads-finder",
+        "build_id": "0FRSVh6S4FR2DmRcR",
+        "max_records_per_call": 100,
+        "cost_ceiling_usd_per_call": 0.5
+      }
+    },
+    "employment_validation": {
+      "record_limit": 100,
+      "preferred": {
+        "provider_key": "harvest",
+        "display_name": "Job Check",
+        "actor_id": "harvestapi/linkedin-profile-scraper",
+        "build_id": "mnQFNrR3EhRO4CR0T",
+        "max_records_per_call": 100,
+        "cost_ceiling_usd_per_call": 0.5
+      }
+    },
+    "email_verification": {
+      "record_limit": 100,
+      "preferred": {
+        "provider_key": "million",
+        "display_name": "Email Verifier",
+        "actor_id": "account56/email-verifier",
+        "build_id": "65hd7pro94QewYDPa",
+        "max_records_per_call": 100,
+        "cost_ceiling_usd_per_call": 0.5
+      }
+    }
   }
 }

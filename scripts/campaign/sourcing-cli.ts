@@ -229,6 +229,9 @@ async function main(): Promise<void> {
         `Most leads we will look at: ${evaluated.record.max_total_candidates.toLocaleString("en-US")}`,
         `Most leads we will keep: ${evaluated.record.max_total_leads.toLocaleString("en-US")}`,
         `Most this can cost in total: $${evaluated.record.max_total_usd.toFixed(2)}`,
+        ...(evaluated.record.max_usd_per_7_days === undefined ? [] : [
+          `Most this can cost in any 7 days: $${evaluated.record.max_usd_per_7_days.toFixed(2)}`,
+        ]),
         "",
         "This approval covers the lead search only. Nothing has been uploaded to your",
         "sending tool, no campaign has been started, and no email has been sent.",
@@ -292,6 +295,9 @@ async function main(): Promise<void> {
         waiting: result.counters.waitingCount ?? 0,
         approvedTotalUsd: launch.approvedTotalUsd,
         usedUsd: launch.usedUsd,
+        ...(launch.weeklyLimitUsd === undefined || launch.weeklyUsedUsd === undefined ? {} : {
+          weeklyLimitUsd: launch.weeklyLimitUsd, weeklyUsedUsd: launch.weeklyUsedUsd,
+        }),
       })),
     ].join("\n");
   } else if (operation === "profile") {
@@ -405,6 +411,9 @@ async function main(): Promise<void> {
       `Most leads we will look at: ${confirmed.record.max_total_candidates.toLocaleString("en-US")}`,
       `Most leads we will keep: ${confirmed.record.max_total_leads.toLocaleString("en-US")}`,
       `Most this can cost in total: $${confirmed.record.max_total_usd.toFixed(2)}`,
+      ...(confirmed.record.max_usd_per_7_days === undefined ? [] : [
+        `Most this can cost in any 7 days: $${confirmed.record.max_usd_per_7_days.toFixed(2)}`,
+      ]),
       "",
       "If these limits change later, I'll ask you to approve them again.",
       "",

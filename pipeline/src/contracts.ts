@@ -36,6 +36,14 @@ export type SourcingAllowance =
     committedMicroUsd: number;
     usedCandidates: number;
     usedDispatches: number;
+    /** The envelope's weekly limit, or null when it has none. Older servers omit these. */
+    weeklyLimitMicroUsd?: number | null;
+    /** Spent or committed in the last 7 days. */
+    weeklyUsedMicroUsd?: number;
+    /** What is left of the total alone, before the weekly limit narrows it. */
+    totalRemainingMicroUsd?: number;
+    /** Which limit set `remainingMicroUsd`: the total, or the weekly limit. */
+    limitedBy?: "total" | "weekly";
   };
 
 /**

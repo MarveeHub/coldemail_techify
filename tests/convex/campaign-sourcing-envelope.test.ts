@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeFunctionReference } from "convex/server";
 import { testDb } from "./helpers";
 import { sourcingEnvelopeFingerprint } from "../../convex/lib/sourcingEnvelope";
@@ -40,6 +40,7 @@ const SOURCE_ACTOR = { actorId: "code_crafter/leads-finder", buildId: "0FRSVh6S4
 
 function envelopeDocument(overrides: Partial<{
   maxTotalUsd: number; maxTotalCandidates: number; maxTotalLeads: number; maxProviderDispatches: number;
+  maxUsdPer7Days: number;
 }> = {}) {
   return {
     schema_version: 1,
@@ -52,6 +53,7 @@ function envelopeDocument(overrides: Partial<{
       max_total_leads: overrides.maxTotalLeads ?? 20,
       max_total_usd: overrides.maxTotalUsd ?? ENVELOPE_USD,
       max_provider_dispatches: overrides.maxProviderDispatches ?? 4,
+      ...(overrides.maxUsdPer7Days === undefined ? {} : { max_usd_per_7_days: overrides.maxUsdPer7Days }),
     },
     fallbacks_allowed: false,
     safety: { lead_upload_authorized: false, campaign_activation_authorized: false, sending_authorized: false },
@@ -79,6 +81,8 @@ function approvalFor(document: ReturnType<typeof envelopeDocument>) {
     max_total_leads: document.limits.max_total_leads,
     max_total_usd: document.limits.max_total_usd,
     max_provider_dispatches: document.limits.max_provider_dispatches,
+    ...("max_usd_per_7_days" in document.limits
+      ? { max_usd_per_7_days: (document.limits as { max_usd_per_7_days: number }).max_usd_per_7_days } : {}),
     fallbacks_allowed: document.fallbacks_allowed,
   };
 }
@@ -526,5 +530,68 @@ describe("a campaign with no approved envelope", () => {
     const second = await h.startRun("no-envelope-two");
     // Without an envelope there is no campaign-wide boundary.
     await expect(h.t.mutation(prepare, h.request(second.owned, "c"))).resolves.toMatchObject({ status: "prepared" });
+  });
+});
+
+describe("weekly sourcing limit", () => {
+  const allowance = makeFunctionReference<"query">("pipeline:sourcingAllowance");
+
+  beforeEach(() => {
+    process.env.PIPELINE_SERVICE_TOKEN = serviceToken;
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-01T00:00:00.000Z"));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("records the weekly limit and refuses a call that would pass it within 7 days", async () => {
+    const h = await harness({ document: envelopeDocument({ maxUsdPer7Days: 1, maxProviderDispatches: 10 }) });
+    const run = await h.startRun("weekly");
+    expect((await h.campaignRow())?.sourcingMaxCostPer7DaysMicroUsd).toBe(1_000_000);
+    await spendFullCall(h, run.owned, "a");
+    await spendFullCall(h, run.owned, "b");
+
+    const paused = await h.t.query(allowance, { serviceToken, campaignSlug, environment });
+    expect(paused).toMatchObject({
+      approved: true, remainingMicroUsd: 0, totalRemainingMicroUsd: 1_000_000,
+      weeklyLimitMicroUsd: 1_000_000, weeklyUsedMicroUsd: 1_000_000, limitedBy: "weekly",
+    });
+    const message = await refusal(() => h.t.mutation(prepare, h.request(run.owned, "c")));
+    expect(message).toContain("exceeds the approved weekly sourcing budget");
+  });
+
+  it("lets the search carry on once earlier spending is more than 7 days old, inside the total", async () => {
+    const h = await harness({ document: envelopeDocument({ maxUsdPer7Days: 1, maxProviderDispatches: 10 }) });
+    const run = await h.startRun("weekly-roll");
+    await spendFullCall(h, run.owned, "a");
+    await spendFullCall(h, run.owned, "b");
+
+    vi.setSystemTime(new Date("2026-12-08T00:00:01.000Z"));
+    const later = await h.startRun("weekly-roll-two");
+    await spendFullCall(h, later.owned, "c");
+    await spendFullCall(h, later.owned, "d");
+    // The weekly limit has room again, but the $2.00 total is now spent and still ends the search.
+    const message = await refusal(() => h.t.mutation(prepare, h.request(later.owned, "e")));
+    expect(message).toContain("exceeds the approved campaign sourcing budget");
+  });
+
+  it("refuses a weekly limit larger than the total", async () => {
+    const document = envelopeDocument({ maxUsdPer7Days: 3 });
+    const t = testDb();
+    const message = await refusal(() => t.mutation(sync, {
+      serviceToken, campaignSlug, environment, envelopeDocument: document, approvalRecord: approvalFor(document),
+    }));
+    expect(message).toContain("weekly cost limit");
+  });
+
+  it("refuses an approval that leaves out the weekly limit its search carries", async () => {
+    const document = envelopeDocument({ maxUsdPer7Days: 1 });
+    const { max_usd_per_7_days: _dropped, ...approval } = approvalFor(document) as Record<string, unknown>;
+    const t = testDb();
+    const message = await refusal(() => t.mutation(sync, {
+      serviceToken, campaignSlug, environment, envelopeDocument: document, approvalRecord: approval,
+    }));
+    expect(message).toContain("different limits");
   });
 });

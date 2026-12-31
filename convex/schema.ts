@@ -49,6 +49,8 @@ export default defineSchema({
     sourcingMaxTotalCandidates: v.optional(v.number()),
     sourcingMaxTotalLeads: v.optional(v.number()),
     sourcingMaxProviderDispatches: v.optional(v.number()),
+    // Optional rolling limit on what the search may spend in any 7 days, inside the total.
+    sourcingMaxCostPer7DaysMicroUsd: v.optional(v.number()),
     // The exact Actor-and-build pairs the envelope approved. An Actor absent here, or
     // the right Actor at a different build, cannot be dispatched under this envelope.
     sourcingAllowedActors: v.optional(v.array(v.object({ actorId: v.string(), buildId: v.string() }))),

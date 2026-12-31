@@ -133,8 +133,18 @@ async function waitForDeploy(serviceId: string, deployId: string): Promise<Deplo
   }
 }
 
+/** The newest deploy Render lists for the service, if any. */
+async function latestDeploy(serviceId: string): Promise<Deploy | null> {
+  const listed = await render<Array<{ deploy: Deploy }>>("GET", `/services/${serviceId}/deploys?limit=1`);
+  return listed?.[0]?.deploy ?? null;
+}
+
 async function deployAndWait(serviceId: string): Promise<void> {
-  const deploy = await render<Deploy>("POST", `/services/${serviceId}/deploys`, {});
+  // Render answers a deploy request with an empty body when it queues it behind one already
+  // running, so fall back to the newest listed deploy rather than reading an id from nothing.
+  const requested = await render<Deploy | null>("POST", `/services/${serviceId}/deploys`, {});
+  const deploy = requested ?? await latestDeploy(serviceId);
+  if (!deploy) throw new Error("Render accepted the deploy request but lists no deploy. Check it with: npm run render -- status");
   const finished = await waitForDeploy(serviceId, deploy.id);
   if (finished.status !== "live") {
     throw new Error(`The Render deploy ended as ${finished.status}. Read the build log in the Render dashboard.`);
@@ -195,7 +205,15 @@ async function deploy(): Promise<void> {
       const finished = await waitForDeploy(created.service.id, created.deployId);
       if (finished.status !== "live") throw new Error(`The first Render deploy ended as ${finished.status}. Read the build log in the Render dashboard.`);
     } else {
-      await deployAndWait(created.service.id);
+      // Creating a service starts its first build by itself; wait for that one instead of
+      // queueing a duplicate behind it.
+      const first = await latestDeploy(created.service.id);
+      if (first) {
+        const finished = await waitForDeploy(created.service.id, first.id);
+        if (finished.status !== "live") throw new Error(`The first Render deploy ended as ${finished.status}. Read the build log in the Render dashboard.`);
+      } else {
+        await deployAndWait(created.service.id);
+      }
     }
     process.stdout.write(`${describe(created.service, await envVars(created.service.id))}\n`);
     return;

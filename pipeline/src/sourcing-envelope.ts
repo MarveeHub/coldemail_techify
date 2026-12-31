@@ -95,6 +95,11 @@ export type SourcingEnvelope = {
     maxTotalLeads: number;
     maxTotalUsd: number;
     maxProviderDispatches: number;
+    /**
+     * Optional rolling spending limit: what the search may spend in any 7 days. The total
+     * above still ends the search; this only paces it. Absent means no weekly pacing.
+     */
+    maxUsdPer7Days?: number;
   };
   safety: {
     leadUploadAuthorized: false;
@@ -117,6 +122,8 @@ export type SourcingApprovalRecord = {
   max_total_leads: number;
   max_total_usd: number;
   max_provider_dispatches: number;
+  /** Restates the envelope's weekly limit when it has one, so the client saw it. */
+  max_usd_per_7_days?: number;
   /** Always false. Kept so approvals recorded before backup services were removed still match. */
   fallbacks_allowed: false;
 };
@@ -164,6 +171,7 @@ const ENVELOPE_FIELDS = [
 ] as const;
 const LIMIT_FIELDS = [
   "max_total_candidates", "max_total_leads", "max_total_usd", "max_provider_dispatches",
+  "max_usd_per_7_days",
 ] as const;
 const SAFETY_FIELDS = [
   "lead_upload_authorized", "campaign_activation_authorized", "sending_authorized",
@@ -362,6 +370,17 @@ export function validateSourcingEnvelope(value: unknown): SourcingEnvelope {
     if (!Object.prototype.hasOwnProperty.call(rawStages, stage)) continue;
     stages[stage] = stagePlan(rawStages[stage], stage, maxTotalUsd, root.schema_version);
   }
+  // A weekly limit paces the search inside its total. It may not exceed the total, and it must
+  // cover one full batch (every stage's per-call ceiling), or no batch could ever start.
+  let maxUsdPer7Days: number | undefined;
+  if (limits.max_usd_per_7_days !== undefined) {
+    maxUsdPer7Days = costUsd(limits.max_usd_per_7_days, "sourcing_weekly_limit_invalid");
+    const fullBatchUsd = Object.values(stages)
+      .reduce((sum, plan) => sum + (plan ? plan.preferred.costCeilingUsdPerCall : 0), 0);
+    if (maxUsdPer7Days > maxTotalUsd || maxUsdPer7Days + 1e-9 < fullBatchUsd) {
+      throw new SourcingEnvelopeError("sourcing_weekly_limit_invalid");
+    }
+  }
 
   return {
     document: value,
@@ -374,7 +393,10 @@ export function validateSourcingEnvelope(value: unknown): SourcingEnvelope {
       ? {}
       : { companyShortlist: companyShortlist(root.company_shortlist) }),
     ...(sourceCriteriaSha256 === undefined ? {} : { sourceCriteriaSha256 }),
-    limits: { maxTotalCandidates, maxTotalLeads, maxTotalUsd, maxProviderDispatches },
+    limits: {
+      maxTotalCandidates, maxTotalLeads, maxTotalUsd, maxProviderDispatches,
+      ...(maxUsdPer7Days === undefined ? {} : { maxUsdPer7Days }),
+    },
     safety: {
       // Sourcing approval is only sourcing approval. An envelope that claims any of
       // these is not a sourcing envelope and is refused outright.
@@ -478,6 +500,8 @@ function parseRecord(value: unknown): SourcingApprovalRecord | null {
   const usd = typeof row.max_total_usd === "number" && Number.isFinite(row.max_total_usd) && row.max_total_usd > 0
     ? row.max_total_usd
     : null;
+  const weekly = row.max_usd_per_7_days;
+  if (weekly !== undefined && !(typeof weekly === "number" && Number.isFinite(weekly) && weekly > 0)) return null;
   if (row.schema_version !== 1 || !slug || !sha || !approvedAt || !statement
     || candidates === null || leads === null || dispatches === null || usd === null
     || row.fallbacks_allowed !== false
@@ -494,6 +518,7 @@ function parseRecord(value: unknown): SourcingApprovalRecord | null {
     max_total_leads: leads,
     max_total_usd: usd,
     max_provider_dispatches: dispatches,
+    ...(weekly === undefined ? {} : { max_usd_per_7_days: weekly as number }),
     fallbacks_allowed: false,
   };
 }
@@ -565,6 +590,8 @@ export function buildSourcingApprovalRecord(options: {
     max_total_leads: options.envelope.limits.maxTotalLeads,
     max_total_usd: options.envelope.limits.maxTotalUsd,
     max_provider_dispatches: options.envelope.limits.maxProviderDispatches,
+    ...(options.envelope.limits.maxUsdPer7Days === undefined
+      ? {} : { max_usd_per_7_days: options.envelope.limits.maxUsdPer7Days }),
     fallbacks_allowed: false,
   };
 }
@@ -654,6 +681,10 @@ export function presentSourcingEnvelope(envelope: SourcingEnvelope): string[] {
   lines.push(`Most leads we will look at: ${envelope.limits.maxTotalCandidates.toLocaleString("en-US")}`);
   lines.push(`Most leads we will keep: ${envelope.limits.maxTotalLeads.toLocaleString("en-US")}`);
   lines.push(`Most this can cost in total: ${money(envelope.limits.maxTotalUsd)}`);
+  if (envelope.limits.maxUsdPer7Days !== undefined) {
+    lines.push(`Most this can cost in any 7 days: ${money(envelope.limits.maxUsdPer7Days)}`);
+    lines.push("  When a week's spending reaches that, the search waits and carries on as older spending drops out of the last 7 days.");
+  }
   lines.push("");
 
   const sourceStage = envelope.stages.source_leads;
@@ -708,6 +739,8 @@ export function explainSourcingEnvelopeError(code: string, ownWording?: string):
     sourcing_criteria_approval_stale: "The lead-search filters changed after review. Review and approve the new search before it runs.",
     sourcing_query_space_exhausted: "Every approved search has already run. A different or wider search needs review before more sourcing.",
     sourcing_envelope_exhausted: "The approved lead-search budget is used up. More searching needs a new approval.",
+    sourcing_weekly_budget_reached: "This week's lead-search budget is used. The search carries on by itself as older spending drops out of the last 7 days.",
+    sourcing_weekly_limit_invalid: "The weekly lead-search limit must be no more than the total, and enough for at least one full batch.",
     sourcing_segments_invalid: "The saved search slices do not divide the approved filter cleanly, so they cannot be used.",
     sourcing_company_shortlist_missing: "The companies to search have not been researched and documented yet.",
     sourcing_company_shortlist_size_invalid: "The researched company list must contain between 1 and 200 companies.",
@@ -735,7 +768,9 @@ export function explainSourcingEnvelopeError(code: string, ownWording?: string):
 /** The single question the client answers. Approval covers the bounded search only. */
 export function sourcingApprovalQuestion(envelope: SourcingEnvelope): string {
   return `Do you approve this lead search, up to ${envelope.limits.maxTotalCandidates.toLocaleString("en-US")} leads`
-    + ` and ${money(envelope.limits.maxTotalUsd)} total?`;
+    + ` and ${money(envelope.limits.maxTotalUsd)} total`
+    + (envelope.limits.maxUsdPer7Days === undefined ? "" : `, at most ${money(envelope.limits.maxUsdPer7Days)} in any 7 days`)
+    + "?";
 }
 
 /**
@@ -763,6 +798,9 @@ export function presentSourcingProgress(input: {
   waiting?: number;
   approvedTotalUsd: number;
   usedUsd: number;
+  /** The weekly limit and what the last 7 days spent, when the search has one. */
+  weeklyLimitUsd?: number;
+  weeklyUsedUsd?: number;
 }): string[] {
   const lines: string[] = [];
   lines.push(`Leads looked at: ${input.candidatesFound.toLocaleString("en-US")}`);
@@ -793,6 +831,9 @@ export function presentSourcingProgress(input: {
   const remaining = Math.max(0, input.approvedTotalUsd - input.usedUsd);
   lines.push(`Spent so far: $${input.usedUsd.toFixed(2)} of the $${input.approvedTotalUsd.toFixed(2)} you approved`);
   lines.push(`Still available: $${remaining.toFixed(2)}`);
+  if (input.weeklyLimitUsd !== undefined && input.weeklyUsedUsd !== undefined) {
+    lines.push(`Spent in the last 7 days: $${input.weeklyUsedUsd.toFixed(2)} of the $${input.weeklyLimitUsd.toFixed(2)} weekly limit`);
+  }
   lines.push("");
   if (input.status === "in_progress") {
     lines.push("The search is still running. I'll pick it up where it left off.");

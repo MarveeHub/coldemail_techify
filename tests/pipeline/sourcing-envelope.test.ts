@@ -591,3 +591,47 @@ describe("approving a smaller search first, then more later", () => {
       .toBe("stale");
   });
 });
+
+describe("weekly spending limit", () => {
+  const weeklyLimits = (weekly: number) => ({
+    limits: { max_total_candidates: 1_000, max_total_leads: 200, max_total_usd: 25, max_provider_dispatches: 40, max_usd_per_7_days: weekly },
+  });
+
+  it("accepts a weekly limit inside the total, on both sides, and shows it to the client", () => {
+    const value = envelope(weeklyLimits(10));
+    expect(value.limits.maxUsdPer7Days).toBe(10);
+    expect(verifySourcingEnvelopeDocument(envelopeDocument(weeklyLimits(10))).maxCostPer7DaysMicroUsd).toBe(10_000_000);
+    expect(presentSourcingEnvelope(value).join("\n")).toContain("Most this can cost in any 7 days: $10.00");
+    expect(sourcingApprovalQuestion(value)).toContain("at most $10.00 in any 7 days");
+  });
+
+  it("restates the weekly limit in the approval and reads it back", async () => {
+    const root = await campaignWorkspace();
+    const value = envelope(weeklyLimits(10));
+    await approve(root, value);
+    const record = assertApprovedSourcingEnvelope(value, await loadSourcingApproval(sourcingApprovalPath(root)));
+    expect(record.max_usd_per_7_days).toBe(10);
+  });
+
+  it("refuses a weekly limit above the total or too small for one full batch", () => {
+    expectCode(() => envelope(weeklyLimits(30)), "sourcing_weekly_limit_invalid");
+    // The two stages cost at most $1.50 + $1.00 per batch.
+    expectCode(() => envelope(weeklyLimits(2)), "sourcing_weekly_limit_invalid");
+    expect(() => verifySourcingEnvelopeDocument(envelopeDocument(weeklyLimits(2)))).toThrow(/weekly cost limit/);
+  });
+
+  it("keeps an envelope without a weekly limit exactly as it was", () => {
+    const value = envelope();
+    expect(value.limits.maxUsdPer7Days).toBeUndefined();
+    expect(buildSourcingApprovalRecord({ envelope: value, approvalStatement: "yes", approvedAt: new Date() }))
+      .not.toHaveProperty("max_usd_per_7_days");
+  });
+
+  it("reports the last 7 days' spending when the search has a weekly limit", () => {
+    const lines = presentSourcingProgress({
+      status: "complete", candidatesFound: 100, duplicatesRemoved: 0, usableLeads: 29, rejectedCount: 70,
+      approvedTotalUsd: 180, usedUsd: 3, weeklyLimitUsd: 45, weeklyUsedUsd: 3,
+    }).join("\n");
+    expect(lines).toContain("Spent in the last 7 days: $3.00 of the $45.00 weekly limit");
+  });
+});

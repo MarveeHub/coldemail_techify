@@ -90,6 +90,8 @@ export type VerifiedSourcingEnvelope = {
   maxTotalLeads: number;
   maxTotalCostMicroUsd: number;
   maxProviderDispatches: number;
+  /** Optional rolling limit on what the search may spend in any 7 days. */
+  maxCostPer7DaysMicroUsd?: number;
   /** Every Actor-and-build pair the envelope approved, with its own per-call bounds. */
   providers: VerifiedProviderEntry[];
   stages: ProviderStage[];
@@ -192,6 +194,7 @@ function companyShortlist(value: unknown): number {
 
 const LIMIT_FIELDS = [
   "max_total_candidates", "max_total_leads", "max_total_usd", "max_provider_dispatches",
+  "max_usd_per_7_days",
 ] as const;
 
 const SAFETY_FIELDS = [
@@ -250,6 +253,16 @@ export function verifySourcingEnvelopeDocument(document: unknown): VerifiedSourc
     stages.push(stage);
     providers.push(stageProvider(rawStages[stage], stage, maxTotalUsd, root.schema_version));
   }
+  // The weekly limit paces the search inside its total: no more than the total, and enough
+  // for one full batch, or no batch could ever start.
+  let maxCostPer7DaysMicroUsd: number | undefined;
+  if (limits.max_usd_per_7_days !== undefined) {
+    maxCostPer7DaysMicroUsd = Math.round(costUsd(limits.max_usd_per_7_days, "weekly cost limit") * 1_000_000);
+    const fullBatch = providers.reduce((sum, entry) => sum + entry.costCeilingMicroUsdPerCall, 0);
+    if (maxCostPer7DaysMicroUsd > Math.round(maxTotalUsd * 1_000_000) || maxCostPer7DaysMicroUsd < fullBatch) {
+      fail("the weekly cost limit must be no more than the total and cover at least one full batch");
+    }
+  }
 
   return {
     fingerprint: sourcingEnvelopeFingerprint(document),
@@ -259,6 +272,7 @@ export function verifySourcingEnvelopeDocument(document: unknown): VerifiedSourc
     maxTotalLeads,
     maxTotalCostMicroUsd: Math.round(maxTotalUsd * 1_000_000),
     maxProviderDispatches,
+    ...(maxCostPer7DaysMicroUsd === undefined ? {} : { maxCostPer7DaysMicroUsd }),
     providers,
     stages,
   };
@@ -272,6 +286,7 @@ export function sourcingEnvelopeFingerprint(document: unknown): string {
 const APPROVAL_FIELDS = [
   "schema_version", "campaign_slug", "envelope_sha256", "approved_at", "approval_statement",
   "max_total_candidates", "max_total_leads", "max_total_usd", "max_provider_dispatches", "fallbacks_allowed",
+  "max_usd_per_7_days",
 ] as const;
 
 export type VerifiedApproval = {
@@ -306,6 +321,10 @@ export function verifySourcingApproval(
     || record.max_total_leads !== envelope.maxTotalLeads
     || Math.round(costUsd(record.max_total_usd, "approved total") * 1_000_000) !== envelope.maxTotalCostMicroUsd
     || record.max_provider_dispatches !== envelope.maxProviderDispatches
+    || (record.max_usd_per_7_days === undefined
+      ? envelope.maxCostPer7DaysMicroUsd !== undefined
+      : Math.round(costUsd(record.max_usd_per_7_days, "approved weekly limit") * 1_000_000)
+        !== envelope.maxCostPer7DaysMicroUsd)
     || record.fallbacks_allowed !== false) {
     fail("the approval states different limits from the ones it references");
   }

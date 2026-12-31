@@ -41,7 +41,7 @@
   "pipeline": {
     "provider_calls_enabled": true,
     "lock_timeout_seconds": 3600,
-    "lead_cap": 5000,
+    "lead_cap": 10000,
     "max_cost_usd": 40
   },
   "references": {

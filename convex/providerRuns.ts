@@ -87,10 +87,15 @@ export async function runBudgetUsage(ctx: QueryCtx | MutationCtx, pipelineRunId:
  * whose real cost is missing or unreadable also counts at its ceiling. An uncertain
  * outcome therefore never releases envelope budget for a later call.
  */
+/** The rolling window a weekly sourcing limit counts over. */
+export const SOURCING_WEEK_MS = 7 * 24 * 60 * 60 * 1_000;
+
 export async function campaignEnvelopeUsage(
   ctx: QueryCtx | MutationCtx,
   campaignId: Id<"campaigns">,
   envelopeSha256: string,
+  /** Requests created at or after this time also count toward `windowMicroUsd`. */
+  windowStartMs?: number,
 ) {
   const rows = await ctx.db.query("providerRuns")
     .withIndex("by_campaign_sourcing_envelope", (q) =>
@@ -100,7 +105,10 @@ export async function campaignEnvelopeUsage(
   let spentMicroUsd = 0;
   let candidateCount = 0;
   let requestedCount = 0;
+  let windowMicroUsd = 0;
   for (const row of rows) {
+    // Counted exactly as the total is, but only for requests made inside the window.
+    const inWindow = windowStartMs !== undefined && row._creationTime >= windowStartMs;
     // The candidate allowance is about newly sourced people. Employment, enrichment,
     // and verification revisit that same set and must not consume it again.
     const unresolved = row.status === "prepared" || row.status === "attempted";
@@ -120,13 +128,18 @@ export async function campaignEnvelopeUsage(
 
     if (unresolved) {
       committedMicroUsd += row.costCapMicroUsd;
+      if (inWindow) windowMicroUsd += row.costCapMicroUsd;
       continue;
     }
     const actual = row.actualCostMicroUsd;
     const known = typeof actual === "number" && Number.isSafeInteger(actual) && actual >= 0;
-    spentMicroUsd += known ? (actual as number) : row.costCapMicroUsd;
+    const cost = known ? (actual as number) : row.costCapMicroUsd;
+    spentMicroUsd += cost;
+    if (inWindow) windowMicroUsd += cost;
   }
   return {
+    /** Spent or committed by requests made inside the window; 0 without one. */
+    windowMicroUsd,
     committedMicroUsd,
     spentMicroUsd,
     totalMicroUsd: committedMicroUsd + spentMicroUsd,
@@ -186,6 +199,8 @@ export async function recordCampaignSourcingEnvelope(
     sourcingMaxTotalCandidates: verified.maxTotalCandidates,
     sourcingMaxTotalLeads: verified.maxTotalLeads,
     sourcingMaxProviderDispatches: verified.maxProviderDispatches,
+    // Written even when absent, so replacing a weekly-limited envelope clears the old limit.
+    sourcingMaxCostPer7DaysMicroUsd: verified.maxCostPer7DaysMicroUsd,
     sourcingAllowedActors: allowedActors,
     sourcingApprovalStatement: approval.approvalStatement,
     sourcingApprovedAt: approval.approvedAt,
@@ -213,6 +228,7 @@ async function assertWithinCampaignEnvelope(
   ctx: MutationCtx,
   campaign: { _id: Id<"campaigns">; sourcingEnvelopeSha256?: string; sourcingMaxTotalCostMicroUsd?: number;
     sourcingMaxTotalCandidates?: number; sourcingMaxProviderDispatches?: number;
+    sourcingMaxCostPer7DaysMicroUsd?: number;
     sourcingAllowedActors?: Array<{ actorId: string; buildId: string }> },
   request: {
     operation: string; costCapMicroUsd: number; requestedCount: number;
@@ -242,9 +258,16 @@ async function assertWithinCampaignEnvelope(
   if (!allowed.some((entry) => entry.actorId === request.actorId && entry.buildId === request.buildId)) {
     throw new Error("provider request names an actor or build the approved envelope does not permit");
   }
-  const usage = await campaignEnvelopeUsage(ctx, campaign._id, envelopeSha256);
+  const weeklyCeiling = campaign.sourcingMaxCostPer7DaysMicroUsd;
+  if (weeklyCeiling !== undefined && (!Number.isSafeInteger(weeklyCeiling) || weeklyCeiling < 1)) {
+    throw new Error("the approved sourcing envelope could not be read");
+  }
+  const usage = await campaignEnvelopeUsage(ctx, campaign._id, envelopeSha256, Date.now() - SOURCING_WEEK_MS);
   if (usage.totalMicroUsd + request.costCapMicroUsd > (costCeiling as number)) {
     throw new Error("provider request exceeds the approved campaign sourcing budget");
+  }
+  if (weeklyCeiling !== undefined && usage.windowMicroUsd + request.costCapMicroUsd > weeklyCeiling) {
+    throw new Error("provider request exceeds the approved weekly sourcing budget");
   }
   if (usage.dispatches + 1 > (dispatchCeiling as number)) {
     throw new Error("provider request exceeds the approved campaign sourcing call limit");

@@ -40,6 +40,7 @@ import {
   markProviderRunAttempted,
   markProviderRunNeedsReview,
   campaignEnvelopeUsage,
+  SOURCING_WEEK_MS,
   prepareProviderRun,
   providerRunByRequest,
   recordCampaignSourcingEnvelope,
@@ -1193,7 +1194,14 @@ export const sourcingAllowance = query({
       || !Number.isSafeInteger(dispatchCeiling)) {
       return { approved: false as const, reason: "envelope_unreadable" };
     }
-    const usage = await campaignEnvelopeUsage(ctx, campaign._id, envelopeSha256);
+    const weeklyCeiling = campaign.sourcingMaxCostPer7DaysMicroUsd;
+    if (weeklyCeiling !== undefined && !Number.isSafeInteger(weeklyCeiling)) {
+      return { approved: false as const, reason: "envelope_unreadable" };
+    }
+    const usage = await campaignEnvelopeUsage(ctx, campaign._id, envelopeSha256, Date.now() - SOURCING_WEEK_MS);
+    const totalRemaining = Math.max(0, (costCeiling as number) - usage.totalMicroUsd);
+    const weeklyRemaining = weeklyCeiling === undefined ? null : Math.max(0, weeklyCeiling - usage.windowMicroUsd);
+    const limitedBy = weeklyRemaining !== null && weeklyRemaining < totalRemaining ? "weekly" as const : "total" as const;
     return {
       approved: true as const,
       campaignId: campaign._id,
@@ -1202,7 +1210,12 @@ export const sourcingAllowance = query({
       // Never negative: a breach would be a bug, and reporting a negative allowance would
       // invite a caller to treat it as arithmetic rather than as a stop.
       remainingCandidates: Math.max(0, (candidateCeiling as number) - usage.candidateCount),
-      remainingMicroUsd: Math.max(0, (costCeiling as number) - usage.totalMicroUsd),
+      // The narrower of the total and the weekly limit: what the next call may spend.
+      remainingMicroUsd: weeklyRemaining === null ? totalRemaining : Math.min(totalRemaining, weeklyRemaining),
+      totalRemainingMicroUsd: totalRemaining,
+      weeklyLimitMicroUsd: weeklyCeiling ?? null,
+      weeklyUsedMicroUsd: usage.windowMicroUsd,
+      limitedBy,
       remainingDispatches: Math.max(0, (dispatchCeiling as number) - usage.dispatches),
       spentMicroUsd: usage.spentMicroUsd,
       committedMicroUsd: usage.committedMicroUsd,

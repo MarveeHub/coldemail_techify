@@ -65,7 +65,9 @@ const defaults: ScheduledSourcingDependencies = {
 };
 
 /** Normal ends of the search, reported as a clean stop that has contacted nothing. */
-const TERMINAL_SOURCING_CODES = new Set(["sourcing_query_space_exhausted", "sourcing_envelope_exhausted"]);
+const TERMINAL_SOURCING_CODES = new Set([
+  "sourcing_query_space_exhausted", "sourcing_envelope_exhausted", "sourcing_weekly_budget_reached",
+]);
 
 /**
  * A lock held by another firing, which is the mechanism working rather than a fault.

@@ -93,6 +93,9 @@ export type BoundedSourcingLaunch = {
   approvedTotalUsd: number;
   usedUsd: number;
   remainingUsd: number;
+  /** The weekly limit and what the last 7 days spent, when the search has one. */
+  weeklyLimitUsd?: number;
+  weeklyUsedUsd?: number;
   /** Present when the campaign searches in slices: which slice this batch searched. */
   segment?: { filters: Record<string, string[]>; searchedBefore: number };
 };
@@ -473,6 +476,14 @@ export async function executeBoundedSourcing(options: {
         const needed = fullBatchRequirement(envelope);
         if (allowance.remainingCandidates < 1 || allowance.remainingDispatches < needed.dispatches
           || allowance.remainingMicroUsd < needed.microUsd) {
+          // Only the weekly limit is short: the search waits for older spending to age out.
+          if (allowance.limitedBy === "weekly" && allowance.remainingCandidates >= 1
+            && allowance.remainingDispatches >= needed.dispatches) {
+            throw new BoundedSourcingCommandError(
+              "sourcing_weekly_budget_reached",
+              "This week's lead-search budget is used. The search carries on by itself as older spending drops out of the last 7 days.",
+            );
+          }
           throw new BoundedSourcingCommandError(
             "sourcing_envelope_exhausted",
             "The approved lead-search budget is used up. More searching needs a new approval.",
@@ -573,7 +584,11 @@ export async function executeBoundedSourcing(options: {
         maxCandidates: Math.min(plan.maxTotalCandidates, allowance.remainingCandidates),
         approvedTotalUsd: envelope.limits.maxTotalUsd,
         usedUsd: (after.approved ? after : allowance).spentMicroUsd / 1_000_000,
-        remainingUsd: allowance.remainingMicroUsd / 1_000_000,
+        remainingUsd: (allowance.totalRemainingMicroUsd ?? allowance.remainingMicroUsd) / 1_000_000,
+        ...(envelope.limits.maxUsdPer7Days === undefined ? {} : {
+          weeklyLimitUsd: envelope.limits.maxUsdPer7Days,
+          weeklyUsedUsd: ((after.approved ? after : allowance).weeklyUsedMicroUsd ?? 0) / 1_000_000,
+        }),
         ...(segment === undefined ? {} : { segment }),
       },
       result,
@@ -581,6 +596,7 @@ export async function executeBoundedSourcing(options: {
   } catch (error) {
     if (error instanceof BoundedSourcingCommandError
       && (error.code === "sourcing_query_space_exhausted" || error.code === "sourcing_envelope_exhausted"
+        || error.code === "sourcing_weekly_budget_reached"
         || error.code === "held_nothing_to_release" || error.code === "import_complete")) {
       // Every approved query has run, or the approved budget cannot cover another one. The
       // next scheduled tick is a normal terminal state, not a failed run and never a second

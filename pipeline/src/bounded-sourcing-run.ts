@@ -333,7 +333,12 @@ function roomForCall(
   }
   const ceilingMicroUsd = Math.round(provider.costCeilingUsdPerCall * 1_000_000);
   if (allowance.remainingMicroUsd < ceilingMicroUsd) {
-    return { ok: false, reason: "There is not enough of the approved budget left for the next step of the search." };
+    return {
+      ok: false,
+      reason: allowance.limitedBy === "weekly"
+        ? "This week's lead-search budget is used. The search carries on from here as older spending drops out of the last 7 days."
+        : "There is not enough of the approved budget left for the next step of the search.",
+    };
   }
   // Only the sourcing stage consumes the candidate allowance: the later stages work on
   // candidates that were already counted when they were sourced.
