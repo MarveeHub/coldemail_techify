@@ -436,6 +436,8 @@ function clientSafeMessage(error: unknown): string {
 }
 
 void main().catch((error) => {
+  // Agent-only diagnostics: the client never sets this, and it is never shown to them.
+  if (process.env.TECHIFY_DEBUG === "1") process.stderr.write(`${(error as Error)?.stack ?? String(error)}\n`);
   process.stderr.write(`${block("LEAD SEARCH COULD NOT CONTINUE", [clientSafeMessage(error)])}\n`);
   process.exitCode = 1;
 });

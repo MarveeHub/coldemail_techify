@@ -78,7 +78,7 @@
           "roughly",
           "~"
         ],
-        "clear_reject_below": 2,
+        "clear_reject_below": 1.5,
         "clear_reject_above": null
       },
       "revenue_usd": {

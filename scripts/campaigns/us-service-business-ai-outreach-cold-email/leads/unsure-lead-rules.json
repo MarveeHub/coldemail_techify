@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "rules": {
+    "company_country_insufficient_evidence": {
+      "decision": "drop",
+      "decided_at": "2026-12-31T06:04:21.086Z",
+      "statement": "yes leave it out"
+    }
+  }
+}

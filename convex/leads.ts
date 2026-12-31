@@ -19,6 +19,7 @@ import {
   normalizedEmail,
   normalizedDomain,
   normalizedText,
+  REQUEST_ID_MAX_LENGTH,
   optionalText,
   withoutUndefined,
 } from "./lib/validation";
@@ -111,7 +112,7 @@ export const claimInvalidEmailRecovery = internalMutation({
     const lead = await ctx.db.get(args.leadId);
     if (!lead || lead.campaignId !== args.campaignId) throw new Error("lead does not belong to campaign");
     const run = await ctx.db.get(args.providerRunId);
-    const requestId = normalizedText(args.requestId, "requestId", 200);
+    const requestId = normalizedText(args.requestId, "requestId", REQUEST_ID_MAX_LENGTH);
     if (!run || run.campaignId !== args.campaignId || run.provider !== "apify" ||
       run.operation !== "fallback_work_email_enrichment" || run.requestId !== requestId) {
       throw new Error("invalid-email recovery provider run identity mismatch");

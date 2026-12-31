@@ -8,6 +8,7 @@ import {
   assertNonNegativeInteger,
   assertSha256,
   normalizedText,
+  REQUEST_ID_MAX_LENGTH,
   optionalText,
 } from "./lib/validation";
 import {
@@ -278,7 +279,7 @@ export async function prepareProviderRun(ctx: MutationCtx, args: PrepareProvider
     const campaign = await ctx.db.get(args.campaignId);
     if (!campaign) throw new Error("campaign not found");
     const operation = normalizedText(args.operation, "operation", 100);
-    const requestId = normalizedText(args.requestId, "requestId", 200);
+    const requestId = normalizedText(args.requestId, "requestId", REQUEST_ID_MAX_LENGTH);
     const requestSha256 = assertSha256(args.requestSha256);
     const actorId = optionalText(args.actorId, "actorId", 200);
     const buildId = optionalText(args.buildId, "buildId", 200);
@@ -659,7 +660,7 @@ export async function providerRunByRequest(
   ctx: QueryCtx,
   args: { campaignId: Id<"campaigns">; requestId: string },
 ) {
-    const requestId = normalizedText(args.requestId, "requestId", 200);
+    const requestId = normalizedText(args.requestId, "requestId", REQUEST_ID_MAX_LENGTH);
     return await ctx.db.query("providerRuns")
       .withIndex("by_campaign_request", (q) => q.eq("campaignId", args.campaignId).eq("requestId", requestId))
       .unique();

@@ -4,6 +4,13 @@ export function assertBatchSize(rows: readonly unknown[], label: string): void {
   }
 }
 
+/**
+ * Provider request IDs carry the campaign slug twice (once directly, once inside the batch
+ * key) plus a stage and subject. A long but valid campaign name pushed the job-check request
+ * to 201 characters, so the old 200 limit refused it after the paid search had already run.
+ */
+export const REQUEST_ID_MAX_LENGTH = 400;
+
 export function normalizedText(value: string, label: string, max = 500): string {
   const normalized = value.trim();
   if (!normalized || normalized.length > max) throw new Error(`${label} is invalid`);
