@@ -2,9 +2,9 @@
   "schema_version": 1,
   "campaign_slug": "us-service-business-ai-outreach-cold-email",
   "environment": "production",
-  "source_envelope_sha256": "db729b78a8f644602842b89c4b0bf018dadeac0ec814ea177ad736172837fa7e",
+  "source_envelope_sha256": "da106de1ec86fb1ec09c56c426606d391b0d41c6d3ebf02c386b6c5d4e86119e",
   "instantly_campaign_id": "77176cc7-0bc6-4cfa-851a-e483e5620e9b",
   "max_uploads": 10000,
-  "approval_statement": "yes, upload the leads and switch on uploads",
-  "approved_at": "2026-12-31T08:48:06.784Z"
+  "approval_statement": "yes, re-approve uploads",
+  "approved_at": "2026-12-31T13:13:45.292Z"
 }
