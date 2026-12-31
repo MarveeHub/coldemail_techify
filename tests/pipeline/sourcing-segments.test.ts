@@ -160,3 +160,48 @@ describe("the slice cursor", () => {
     expect(await cursor(records)).toEqual({ kind: "exhausted", searched: slices.length });
   });
 });
+
+describe("breadth-first order and excluded combinations", () => {
+  const plan = (extra: Record<string, unknown>) =>
+    parseReviewedSourcingCriteria({ ...BASE, partitions: { ...PARTITIONS, ...extra } });
+  const done = (sourcedCount: number): SegmentBatchRecord => ({ status: "complete", requestedCandidateCap: 100, sourcedCount });
+
+  it("leaves the slices' identities unchanged, so nothing already searched is bought again", () => {
+    const before = topLevelSegments(reviewed().criteria, reviewed().plan!).map((slice) => slice.fingerprint);
+    const { criteria, plan: ordered } = plan({ order: "breadth_first" });
+    expect(topLevelSegments(criteria, ordered!).map((slice) => slice.fingerprint)).toEqual(before);
+  });
+
+  it("searches every top slice before narrowing a full one, and resumes work in progress first", async () => {
+    const { criteria, plan: ordered } = plan({ order: "breadth_first" });
+    const slices = topLevelSegments(criteria, ordered!);
+    const key = (segment: (typeof slices)[number]) => segmentBatchKey({ environment: "production", campaignSlug: "acme", segment });
+    const children = childSegments(criteria, ordered!, slices[0]!);
+    const cursor = (records: Record<string, SegmentBatchRecord>) => resolveNextSegment({
+      environment: "production", campaignSlug: "acme", criteria, plan: ordered!,
+      lookup: async (batchKey) => records[batchKey] ?? null,
+    });
+    // The first slice came back full, but the second top slice comes before its children.
+    expect(await cursor({ [key(slices[0]!)]: done(100) })).toMatchObject({ resume: false, batchKey: key(slices[1]!) });
+    const allTop = Object.fromEntries(slices.map((segment, index) => [key(segment), done(index === 0 ? 100 : 5)]));
+    expect(await cursor(allTop)).toMatchObject({ resume: false, batchKey: key(children[0]!) });
+    // A narrower slice already in progress is resumed before any fresh top slice.
+    expect(await cursor({ [key(slices[0]!)]: done(100), [key(children[1]!)]: { status: "in_progress", requestedCandidateCap: 100 } }))
+      .toMatchObject({ resume: true, batchKey: key(children[1]!) });
+  });
+
+  it("never searches an excluded combination", () => {
+    const { criteria, plan: trimmed } = plan({ exclude: [{ contact_job_title: ["CEO"], contact_location: ["california, us"] }] });
+    const slices = topLevelSegments(criteria, trimmed!);
+    expect(slices).toHaveLength(5);
+    expect(slices.some((slice) => slice.criteria.contact_job_title?.includes("CEO")
+      && slice.criteria.contact_location?.includes("california, us"))).toBe(false);
+  });
+
+  it("refuses an exclusion that is not a whole group of a split axis, and an unknown order", () => {
+    expect(code(() => plan({ exclude: [{ contact_job_title: ["Founder"], contact_location: ["california, us"] }] })))
+      .toBe("sourcing_segments_invalid");
+    expect(code(() => plan({ exclude: [{ size: ["1-10"], contact_location: ["california, us"] }] }))).toBe("sourcing_segments_invalid");
+    expect(code(() => plan({ order: "random" }))).toBe("sourcing_segments_invalid");
+  });
+});

@@ -10,6 +10,11 @@
       "decision": "drop",
       "decided_at": "2026-12-31T08:52:02.079Z",
       "statement": "yes, leave them out"
+    },
+    "linkedin_and_email_conflict_with_supplied_person": {
+      "decision": "drop",
+      "decided_at": "2026-12-31T12:54:43.392Z",
+      "statement": "leave those leads out"
     }
   }
 }

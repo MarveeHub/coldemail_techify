@@ -159,7 +159,9 @@
         "^practice manager$",
         "^office manager$",
         "^operations manager$",
-        "^director of operations$"
+        "^director of operations$",
+        "^funeral home (?:owner|director|manager)$",
+        "^mortician$"
       ],
       "compound_separators_pattern": "\\s*(?:/|&|,|;|\\||\\band\\b)\\s*|\\s+[-\u2013]\\s+|(?<=owner)-|(?<=president)-|(?<=founder)-",
       "reliable_source_fields": [

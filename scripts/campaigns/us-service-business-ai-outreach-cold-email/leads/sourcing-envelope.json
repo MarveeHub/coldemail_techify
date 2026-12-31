@@ -4,7 +4,7 @@
   "campaign_slug": "us-service-business-ai-outreach-cold-email",
   "environment": "production",
   "search_description": "Owners, partners and practice or office managers at US law offices, estate planners, private medical practices, cosmetic dentists, medical spas, fertility clinics, real estate offices and funeral homes, up to about 500 employees.",
-  "source_criteria_sha256": "323ae3937b5440ed5b37222ff3d3a60c0174ab4ed542fe8a2ffff7ea9ce5b112",
+  "source_criteria_sha256": "861bc32fdb5eabe173c7350f5f1d927e06cb9068efa0fd2df3edd6ebdc45c33b",
   "limits": {
     "max_total_candidates": 30000,
     "max_total_leads": 10000,

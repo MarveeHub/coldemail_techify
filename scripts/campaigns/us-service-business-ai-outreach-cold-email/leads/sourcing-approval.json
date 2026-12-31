@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "campaign_slug": "us-service-business-ai-outreach-cold-email",
-  "envelope_sha256": "db729b78a8f644602842b89c4b0bf018dadeac0ec814ea177ad736172837fa7e",
-  "approved_at": "2026-12-31T06:49:07.363Z",
+  "envelope_sha256": "da106de1ec86fb1ec09c56c426606d391b0d41c6d3ebf02c386b6c5d4e86119e",
+  "approved_at": "2026-12-31T13:08:01.513Z",
   "approval_statement": "yes I approve the search",
   "max_total_candidates": 30000,
   "max_total_leads": 10000,

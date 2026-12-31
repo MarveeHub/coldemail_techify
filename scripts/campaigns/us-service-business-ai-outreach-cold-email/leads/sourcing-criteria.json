@@ -1,5 +1,10 @@
 {
   "contact_job_title": [
+    "funeral director",
+    "funeral home owner",
+    "funeral home director",
+    "funeral home manager",
+    "mortician",
     "owner",
     "co-owner",
     "founder",
@@ -47,6 +52,7 @@
     "201-500"
   ],
   "company_industry": [
+    "consumer services",
     "law practice",
     "legal services",
     "medical practice",
@@ -63,33 +69,15 @@
   "partitions": {
     "split": [
       {
-        "field": "company_industry",
-        "groups": [
-          [
-            "law practice",
-            "legal services"
-          ],
-          [
-            "medical practice"
-          ],
-          [
-            "hospital & health care"
-          ],
-          [
-            "health, wellness & fitness",
-            "cosmetics"
-          ],
-          [
-            "real estate"
-          ],
-          [
-            "individual & family services"
-          ]
-        ]
-      },
-      {
         "field": "contact_job_title",
         "groups": [
+          [
+            "funeral director",
+            "funeral home owner",
+            "funeral home director",
+            "funeral home manager",
+            "mortician"
+          ],
           [
             "owner",
             "co-owner",
@@ -114,6 +102,34 @@
             "office manager",
             "operations manager",
             "director of operations"
+          ]
+        ]
+      },
+      {
+        "field": "company_industry",
+        "groups": [
+          [
+            "consumer services"
+          ],
+          [
+            "law practice",
+            "legal services"
+          ],
+          [
+            "medical practice"
+          ],
+          [
+            "hospital & health care"
+          ],
+          [
+            "health, wellness & fitness",
+            "cosmetics"
+          ],
+          [
+            "real estate"
+          ],
+          [
+            "individual & family services"
           ]
         ]
       }
@@ -275,6 +291,49 @@
           [
             "vermont, us"
           ]
+        ]
+      }
+    ],
+    "order": "breadth_first",
+    "exclude": [
+      {
+        "contact_job_title": [
+          "owner",
+          "co-owner",
+          "founder",
+          "co-founder",
+          "practice owner",
+          "physician owner",
+          "broker/owner",
+          "funeral director/owner"
+        ],
+        "company_industry": [
+          "consumer services"
+        ]
+      },
+      {
+        "contact_job_title": [
+          "ceo",
+          "president",
+          "managing partner",
+          "partner",
+          "coo",
+          "medical director",
+          "managing broker"
+        ],
+        "company_industry": [
+          "consumer services"
+        ]
+      },
+      {
+        "contact_job_title": [
+          "practice manager",
+          "office manager",
+          "operations manager",
+          "director of operations"
+        ],
+        "company_industry": [
+          "consumer services"
         ]
       }
     ]

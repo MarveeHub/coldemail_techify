@@ -53,6 +53,17 @@ export type SourcingPartitionAxis = { field: keyof SourceSearchCriteria; groups:
 export type SourcingSegmentPlan = {
   split: SourcingPartitionAxis[];
   refine: SourcingPartitionAxis[];
+  /**
+   * Optional. `breadth_first` searches every top-level slice before any narrower one, and then
+   * each level of narrower slices in turn, so one large group cannot hold back the others.
+   * Absent keeps the original order: a full slice's narrower slices come straight after it.
+   */
+  order?: "breadth_first";
+  /**
+   * Optional combinations of split-axis groups that are never searched, for example an
+   * industry that only fits one job-title group. Each entry names one whole group per field.
+   */
+  exclude?: Array<Record<string, string[]>>;
 };
 
 export type SourcingSegment = {
@@ -133,7 +144,10 @@ export function parseReviewedSourcingCriteria(value: unknown): ReviewedSourcingC
   if (partitions === undefined) return { criteria, plan: null };
   if (typeof partitions !== "object" || partitions === null || Array.isArray(partitions)) fail("partitions is not an object");
   const record = partitions as Record<string, unknown>;
-  if (Object.keys(record).some((key) => key !== "split" && key !== "refine")) fail("partitions has an unknown field");
+  if (Object.keys(record).some((key) => !["split", "refine", "order", "exclude"].includes(key))) {
+    fail("partitions has an unknown field");
+  }
+  if (record.order !== undefined && record.order !== "breadth_first") fail("order must be breadth_first when present");
   const seen = new Set<string>();
   const rawSplit = record.split;
   const rawRefine = record.refine ?? [];
@@ -143,7 +157,50 @@ export function parseReviewedSourcingCriteria(value: unknown): ReviewedSourcingC
   const refine = rawRefine.map((axis) => parseAxis(axis, criteria, seen));
   const topLevel = split.reduce((count, axis) => count * axis.groups.length, 1);
   if (topLevel > MAX_TOP_LEVEL_SEGMENTS) fail(`${topLevel} top-level slices exceed ${MAX_TOP_LEVEL_SEGMENTS}`);
-  return { criteria, plan: { split, refine } };
+  const exclude = record.exclude === undefined ? undefined : parseExclusions(record.exclude, split);
+  const plan: SourcingSegmentPlan = {
+    split, refine,
+    ...(record.order === undefined ? {} : { order: "breadth_first" as const }),
+    ...(exclude === undefined ? {} : { exclude }),
+  };
+  if (topLevelSegments(criteria, plan).length === 0) fail("every slice is excluded");
+  return { criteria, plan };
+}
+
+/** Each exclusion names whole groups of split axes, so it can only remove slices, never add one. */
+function parseExclusions(value: unknown, split: SourcingPartitionAxis[]): Array<Record<string, string[]>> {
+  if (!Array.isArray(value) || value.length === 0) fail("exclude must be a non-empty list");
+  const seen = new Set<string>();
+  return value.map((entry) => {
+    if (typeof entry !== "object" || entry === null || Array.isArray(entry)) fail("an exclusion is not an object");
+    const fields = Object.keys(entry);
+    if (fields.length < 2) fail("an exclusion must name at least two fields");
+    const resolved: Record<string, string[]> = {};
+    for (const field of fields) {
+      const axis = split.find((candidate) => candidate.field === field);
+      if (!axis) fail(`an exclusion names ${field}, which is not a split axis`);
+      const raw = (entry as Record<string, unknown>)[field];
+      const validated = validateSourceSearchCriteria({ [field]: raw }) as Record<string, string[]>;
+      const group = axis.groups.find((candidate) => sameGroup(candidate, validated[field]!));
+      if (!group) fail(`an exclusion for ${field} does not match one of its groups exactly`);
+      resolved[field] = group;
+    }
+    const key = JSON.stringify(Object.keys(resolved).sort().map((field) => [field, resolved[field]]));
+    if (seen.has(key)) fail("an exclusion is repeated");
+    seen.add(key);
+    return resolved;
+  });
+}
+
+function sameGroup(left: string[], right: string[]): boolean {
+  return left.length === right.length && [...left].sort().every((item, index) => item === [...right].sort()[index]);
+}
+
+function isExcluded(plan: SourcingSegmentPlan, path: number[]): boolean {
+  return (plan.exclude ?? []).some((entry) => Object.entries(entry).every(([field, group]) => {
+    const depth = plan.split.findIndex((axis) => axis.field === field);
+    return depth >= 0 && sameGroup(plan.split[depth]!.groups[path[depth]!]!, group);
+  }));
 }
 
 /** The document form the approval digest covers: the base filter, plus the plan when present. */
@@ -164,7 +221,7 @@ export function topLevelSegments(base: SourceSearchCriteria, plan: SourcingSegme
   for (const axis of plan.split) {
     paths = paths.flatMap((path) => axis.groups.map((_, index) => [...path, index]));
   }
-  return paths.map((path) => segmentFor(base, plan.split, path));
+  return paths.filter((path) => !isExcluded(plan, path)).map((path) => segmentFor(base, plan.split, path));
 }
 
 /** The narrower slices of a full one, or none when every refine axis is already applied. */
@@ -241,17 +298,61 @@ export async function resolveNextSegment(options: {
     }
     return null;
   };
+  if (options.plan.order === "breadth_first") return await breadthFirst();
   return await walk(topLevelSegments(options.criteria, options.plan)) ?? { kind: "exhausted", searched };
+
+  /**
+   * Level by level. A slice already in progress anywhere goes first, because it may hold a
+   * paid provider run; otherwise the first never-opened slice in level order is next.
+   */
+  async function breadthFirst(): Promise<SegmentCursorResult> {
+    let level = topLevelSegments(options.criteria, options.plan);
+    let fresh: SourcingSegment | null = null;
+    while (level.length > 0) {
+      const next: SourcingSegment[] = [];
+      for (let start = 0; start < level.length; start += LOOKUP_CHUNK) {
+        const chunk = level.slice(start, start + LOOKUP_CHUNK);
+        const records = await Promise.all(chunk.map((segment) => options.lookup(key(segment))));
+        for (let index = 0; index < chunk.length; index += 1) {
+          const segment = chunk[index]!;
+          const record = records[index] ?? null;
+          if (record === null) {
+            fresh ??= segment;
+            continue;
+          }
+          if (record.status === "in_progress") {
+            return { kind: "segment", segment, batchKey: key(segment), resume: true, searched };
+          }
+          searched += 1;
+          const full = record.requestedCandidateCap > 0 && (record.sourcedCount ?? 0) >= record.requestedCandidateCap;
+          if (full) next.push(...childSegments(options.criteria, options.plan, segment));
+        }
+      }
+      level = next;
+    }
+    return fresh === null
+      ? { kind: "exhausted", searched }
+      : { kind: "segment", segment: fresh, batchKey: key(fresh), resume: false, searched };
+  }
 }
 
 /** One line per axis, for the approval summary a client reads. */
 export function describeSegmentPlan(plan: SourcingSegmentPlan): string[] {
   const label = (field: string) => field.replaceAll("_", " ");
-  const topLevel = plan.split.reduce((count, axis) => count * axis.groups.length, 1);
+  const crossed = plan.split.reduce((count, axis) => count * axis.groups.length, 1);
+  const skipped = (plan.exclude ?? []).length === 0 ? 0
+    : crossed - plan.split.reduce<number[][]>((paths, axis) =>
+      paths.flatMap((path) => axis.groups.map((_, index) => [...path, index])), [[]])
+      .filter((path) => !isExcluded(plan, path)).length;
+  const topLevel = crossed - skipped;
   return [
     `The search runs as ${topLevel} separate slices, each searched once:`,
     ...plan.split.map((axis) => `  by ${label(axis.field)}: ${axis.groups.map((group) => group.join(" / ")).join("; ")}`),
     ...plan.refine.map((axis) =>
       `  a slice that comes back full is searched again by ${label(axis.field)}: ${axis.groups.map((group) => group.join(" / ")).join("; ")}`),
+    ...(plan.exclude ?? []).map((entry) =>
+      `  never searched together: ${Object.entries(entry).map(([field, group]) => `${label(field)} ${group.join(" / ")}`).join(" with ")}`),
+    ...(plan.order === "breadth_first"
+      ? ["  every slice is searched once before any is narrowed, then each narrower level in turn"] : []),
   ];
 }
