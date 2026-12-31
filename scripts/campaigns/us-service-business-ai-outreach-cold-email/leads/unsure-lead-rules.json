@@ -5,6 +5,11 @@
       "decision": "drop",
       "decided_at": "2026-12-31T06:04:21.086Z",
       "statement": "yes leave it out"
+    },
+    "company_relevance_insufficient_evidence": {
+      "decision": "drop",
+      "decided_at": "2026-12-31T08:52:02.079Z",
+      "statement": "yes, leave them out"
     }
   }
 }

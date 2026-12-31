@@ -54,7 +54,7 @@
     "enabled": true
   },
   "instantly": {
-    "sync_enabled": false,
+    "sync_enabled": true,
     "campaign_name": "US Service Business AI Outreach Cold Email",
     "schedule": {
       "name": "Weekdays 9-5 Central",
